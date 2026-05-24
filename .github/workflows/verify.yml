@@ -1,0 +1,153 @@
+name: verify
+
+# Karpathy-Pocock framework v2 CI.
+# Three jobs run in parallel:
+#   framework-integrity — the framework's own structural invariants
+#   secret-scan         — content-level secret detection
+#   project-verify      — the REAL test/lint/build gate (was a placeholder in v1)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  framework-integrity:
+    name: Framework integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect project state
+        id: state
+        shell: bash
+        run: |
+          # A bare template has no CONTEXT.md (it ships only CONTEXT.md.template).
+          # An initialized project has one. Project-specific checks below run
+          # only once initialized — this is what stops the template's own CI
+          # from failing on itself (v1 bug — see ADR-0004).
+          if [[ -f CONTEXT.md || -f CONTEXT-MAP.md ]]; then
+            echo "initialized=true" >> "$GITHUB_OUTPUT"
+            echo "Initialized project — enforcing full checks."
+          else
+            echo "initialized=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Bare template (no CONTEXT.md) — project-specific checks skipped until /init."
+          fi
+          # Project profile gates design-canon checks (see ADR-0006).
+          profile="$(grep -E '^profile=' verify.config 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' \r')"
+          profile="${profile:-webapp}"
+          echo "profile=$profile" >> "$GITHUB_OUTPUT"
+          echo "Profile: $profile"
+
+      - name: Required framework files present
+        shell: bash
+        run: |
+          set -e
+          fail=0
+          for f in CLAUDE.md AGENTS.md skills-lock.json verify.config docs/adr/0001-adopt-karpathy-pocock-framework.md; do
+            if [[ ! -f "$f" ]]; then
+              echo "::error file=$f::Required framework file missing: $f"
+              fail=1
+            fi
+          done
+          # CONTEXT lives as .template in the bare template, as CONTEXT.md once initialized.
+          if [[ ! -f CONTEXT.md && ! -f CONTEXT.md.template && ! -f CONTEXT-MAP.md ]]; then
+            echo "::error::Need one of: CONTEXT.md, CONTEXT.md.template, CONTEXT-MAP.md"
+            fail=1
+          fi
+          [[ $fail -eq 0 ]] && echo "All required framework files present."
+          exit $fail
+
+      - name: Skills not drifted from lockfile
+        shell: bash
+        run: bash ./scripts/check-skills-drift.sh
+
+      - name: AGENTS.md in sync with CLAUDE.md
+        shell: bash
+        run: bash ./scripts/sync-agents-md.sh --check
+
+      - name: ADR format check
+        shell: bash
+        run: |
+          set -e
+          shopt -s nullglob
+          fail=0
+          for adr in docs/adr/[0-9][0-9][0-9][0-9]-*.md; do
+            head -1 "$adr" | grep -q '^---$' || { echo "::error file=$adr::Missing frontmatter opener"; fail=1; }
+            grep -qE '^title:' "$adr" || { echo "::error file=$adr::Missing 'title:' in frontmatter"; fail=1; }
+            grep -qE '^status:' "$adr" || { echo "::error file=$adr::Missing 'status:' in frontmatter"; fail=1; }
+            grep -qE '^date:' "$adr" || { echo "::error file=$adr::Missing 'date:' in frontmatter"; fail=1; }
+          done
+          exit $fail
+
+      - name: Design canon present (per ADR-0002)
+        if: steps.state.outputs.initialized == 'true' && steps.state.outputs.profile == 'webapp'
+        shell: bash
+        run: |
+          set -e
+          fail=0
+          for f in docs/design/design-doc.html docs/design/prototype.html; do
+            if [[ ! -f "$f" ]]; then
+              echo "::error file=$f::Design canon file missing. See ADR-0002 and docs/design/README.md."
+              fail=1
+            fi
+          done
+          exit $fail
+
+      - name: Design conformance (frontend colors match prototype palette)
+        if: steps.state.outputs.initialized == 'true' && steps.state.outputs.profile == 'webapp'
+        shell: bash
+        run: bash ./scripts/check-design-conformance.sh
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Content-level secret scan (zero-dependency gate)
+        shell: bash
+        run: bash ./scripts/scan-secrets.sh --all
+
+      # OPTIONAL deeper scan. The step above is the hard gate and needs no
+      # dependency. For org-grade coverage, also wire up gitleaks — it reads
+      # .gitleaks.toml (already in this repo):
+      #
+      # - name: gitleaks deep scan
+      #   uses: gitleaks/gitleaks-action@v2
+      #   env:
+      #     GITLEAKS_CONFIG: .gitleaks.toml
+
+  project-verify:
+    name: Project verify (real gate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # v1 shipped a placeholder here that always passed. v2 runs the commands
+      # declared in verify.config. If verify.config is unconfigured, run-verify
+      # emits a loud warning but does not fail (bare template state). On a real
+      # project with a populated 'test' slot, a failing test FAILS this job.
+      # See docs/adr/0004-enforcement-hardening.md and verify.config.
+      - name: Run project verify gate
+        shell: bash
+        env:
+          CI: "true"
+        run: bash ./scripts/run-verify.sh
+
+  dependency-scan:
+    name: Dependency scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # scan-deps detects the package manager and runs the matching audit.
+      # For an npm project this works with zero setup (npm is on the runner).
+      # For Python/Rust/Go, install the audit tool first — e.g.:
+      #   - run: pipx install pip-audit
+      # scan-deps skips (with a warning) any ecosystem whose tool is absent,
+      # and skips entirely when there is no dependency manifest (bare template).
+      - name: Run dependency / supply-chain scan
+        shell: bash
+        run: bash ./scripts/scan-deps.sh

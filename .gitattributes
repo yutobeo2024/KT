@@ -1,0 +1,13 @@
+# Normalize line endings to LF in the repo; checkout in native form
+* text=auto eol=lf
+
+# Windows scripts keep CRLF
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Shell scripts always LF (even on Windows checkouts)
+*.sh text eol=lf
+
+# Mark generated files
+skills-lock.json linguist-generated=true

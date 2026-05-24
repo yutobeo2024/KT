@@ -1,0 +1,49 @@
+name: Bug report
+description: Something is broken or behaves unexpectedly.
+title: "[bug] "
+labels: ["type: bug", "needs-triage"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: One paragraph. Stick to observation, not interpretation.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      description: A concrete sequence that triggers the bug. Even better — a minimal script.
+      placeholder: |
+        1. ...
+        2. ...
+        3. Expected: ... Actual: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, runtime version, browser if relevant, commit SHA.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / errors
+      description: Paste any stack traces, error messages, or screenshots. Use code blocks.
+      render: shell
+
+  - type: checkboxes
+    id: triage-readiness
+    attributes:
+      label: Triage readiness
+      options:
+        - label: I have searched existing issues for duplicates.
+          required: true
+        - label: I have included a minimal reproduction (not just "it doesn't work").
+          required: true

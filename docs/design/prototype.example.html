@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype — &lt;project-name&gt;</title>
+<style>
+  /* =====================================================================
+     DESIGN TOKENS
+     This :root{} block is the design canon palette.
+     scripts/check-design-conformance.* extracts every --name:#hex; pair
+     from here and enforces that no other hex appears in frontend code.
+     Replace these tokens with your project's real palette before shipping.
+     ===================================================================== */
+  :root{
+    --primary:#0f3d5c;
+    --accent:#0f8a7e;
+    --link:#1763a6;
+    --bg:#eef2f6;
+    --ink:#1f2933;
+    --muted:#67788a;
+    --line:#dde4ec;
+    --soft:#f1f5f9;
+    --warn:#d6920f;
+    --danger:#c0392b;
+    --ok:#1f8a4c;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);font-size:14px;}
+  button{font-family:inherit;cursor:pointer;}
+
+  /* =====================================================================
+     COMPONENTS
+     Replace / extend with the actual components of your app.
+     ===================================================================== */
+
+  .topbar{background:var(--primary);color:#fff;display:flex;
+          align-items:center;padding:0 18px;height:58px;}
+  .topbar .brand{font-weight:700;font-size:15px;}
+  .spacer{flex:1;}
+
+  .shell{display:flex;min-height:calc(100vh - 58px);}
+  .side{width:240px;background:#fff;border-right:1px solid var(--line);
+        padding:14px 0;flex-shrink:0;}
+  .main{flex:1;padding:22px 26px;overflow:auto;}
+
+  .panel{background:#fff;border:1px solid var(--line);border-radius:12px;
+         padding:18px;margin-bottom:18px;}
+  .panel h2{font-size:15px;color:var(--primary);margin-bottom:12px;}
+
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);
+         gap:14px;margin-bottom:18px;}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;
+        padding:15px 17px;}
+  .card .lbl{font-size:12px;color:var(--muted);}
+  .card .val{font-size:26px;font-weight:700;color:var(--primary);margin-top:3px;}
+  .card.ok{border-top:3px solid var(--ok);}
+  .card.warn{border-top:3px solid var(--warn);}
+  .card.danger{border-top:3px solid var(--danger);}
+  .card.info{border-top:3px solid var(--link);}
+
+  .badge{display:inline-block;font-size:11px;font-weight:700;
+         padding:3px 9px;border-radius:20px;}
+  .badge-ok{background:#e2f3e8;color:var(--ok);}
+  .badge-warn{background:#fcefd4;color:#8a6207;}
+  .badge-danger{background:#fae3e0;color:var(--danger);}
+  .badge-info{background:#e3eef8;color:var(--link);}
+
+  .btn{background:var(--accent);color:#fff;border:0;padding:8px 14px;
+       border-radius:8px;font-size:12.5px;font-weight:600;}
+  .btn.secondary{background:var(--link);}
+  .btn.ghost{background:#fff;color:var(--link);border:1px solid var(--link);}
+
+  .placeholder-note{background:#fff8e6;border-left:4px solid var(--warn);
+                    padding:12px 16px;border-radius:0 8px 8px 0;
+                    margin:14px 0;font-size:13px;}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">&lt;project-name&gt; — prototype</div>
+  <div class="spacer"></div>
+</div>
+
+<div class="shell">
+  <aside class="side">
+    <div style="padding:0 14px;color:var(--muted);font-size:12px;
+                text-transform:uppercase;letter-spacing:1px">
+      Navigation
+    </div>
+  </aside>
+  <main class="main">
+
+    <div class="placeholder-note">
+      <b>This is a placeholder example file.</b> Replace with the real prototype
+      for your project. Keep the <code>:root{}</code> block structure — it is what
+      <code>scripts/check-design-conformance.*</code> reads to enforce your palette.
+    </div>
+
+    <h1 style="color:var(--primary);font-size:21px;margin-bottom:6px">Page heading</h1>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:18px">
+      Short subtitle / page description.
+    </p>
+
+    <div class="cards">
+      <div class="card ok">
+        <div class="lbl">Metric A</div>
+        <div class="val">42</div>
+      </div>
+      <div class="card warn">
+        <div class="lbl">Metric B</div>
+        <div class="val">7</div>
+      </div>
+      <div class="card danger">
+        <div class="lbl">Metric C</div>
+        <div class="val">3</div>
+      </div>
+      <div class="card info">
+        <div class="lbl">Metric D</div>
+        <div class="val">52</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Component samples</h2>
+      <p style="margin-bottom:12px">
+        <span class="badge badge-ok">ok</span>
+        <span class="badge badge-warn">warn</span>
+        <span class="badge badge-danger">danger</span>
+        <span class="badge badge-info">info</span>
+      </p>
+      <p>
+        <button class="btn">Primary action</button>
+        <button class="btn secondary">Secondary action</button>
+        <button class="btn ghost">Cancel</button>
+      </p>
+    </div>
+
+  </main>
+</div>
+</body>
+</html>

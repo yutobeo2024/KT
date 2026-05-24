@@ -1,0 +1,89 @@
+name: Ready-for-agent task
+description: A fully specified slice that an AFK agent can pick up cold.
+title: "[task] "
+labels: ["ready-for-agent"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This template is for tasks already groomed.** They must satisfy the `ready-for-agent` bar:
+        an autonomous agent with this issue alone (no Slack context, no DM) can complete it.
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Context (link parent PRD)
+      description: One paragraph. Link the parent PRD issue.
+      placeholder: Parent PRD - #NN. This slice covers ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: deliverable
+    attributes:
+      label: Deliverable
+      description: Concrete vertical slice. What end-to-end value ships when this is merged?
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance tests
+      description: Bulleted, verifiable. The agent will write these tests first under /tdd.
+      placeholder: |
+        - [ ] Given X, when Y, then Z
+        - [ ] Edge case: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: files
+    attributes:
+      label: Likely files to touch
+      description: Best guess. Agent may revise.
+
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Explicitly NOT in this slice
+      description: Keep the agent from drifting.
+    validations:
+      required: true
+
+  - type: textarea
+    id: design-references
+    attributes:
+      label: Design references (REQUIRED if this slice touches UI)
+      description: |
+        For any frontend work, list the prototype components + design tokens this slice will reuse.
+        The agent must NOT invent new ones; if needed, extend `docs/design/prototype.html` first and write an ADR.
+        Leave blank only if the slice is purely backend / non-visual.
+      placeholder: |
+        Components reused (from docs/design/prototype.html):
+          - .panel
+          - .kpi.warn
+          - .btn.ghost
+          - .badge.b-r (for overdue state)
+
+        Tokens used (from CONTEXT.md § Design System):
+          - --primary, --danger, --muted, --line
+
+        New components/tokens needed: none
+        (If any: list here and link the ADR that authorizes them.)
+
+  - type: checkboxes
+    id: ready-bar
+    attributes:
+      label: Ready-for-agent bar
+      options:
+        - label: All terminology matches CONTEXT.md.
+          required: true
+        - label: No open design questions remain.
+          required: true
+        - label: Acceptance criteria are verifiable (test-shaped).
+          required: true
+        - label: Touches only one vertical slice (no "and also fix the unrelated thing").
+          required: true
+        - label: "If this slice touches UI: Design references field is filled in with prototype components + CONTEXT.md tokens to reuse."
+          required: true

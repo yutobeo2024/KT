@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design Doc — Webapp Quản Lý Quy Trình Thu Mua & Thanh Toán (P2P)</title>
+<style>
+  :root{
+    --primary:#0c4a6e;
+    --accent:#0d9488;
+    --link:#0284c7;
+    --bg:#f8fafc;
+    --ink:#1e293b;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --soft:#f1f5f9;
+    --warn:#d97706;
+    --danger:#dc2626;
+    --ok:#16a34a;
+  }
+  body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:var(--ink);
+       background:var(--bg);margin:0;line-height:1.62;font-size:15px;}
+  .page{max-width:980px;margin:0 auto;background:#fff;padding:54px 64px;
+        box-shadow:0 1px 14px rgba(0,0,0,.06);}
+  h1,h2,h3{color:var(--primary);}
+  h2{border-bottom:3px solid var(--accent);padding-bottom:6px;margin-top:2em;}
+  h3{margin-top:1.4em;font-size:16px;}
+  .cover{background:linear-gradient(135deg,var(--primary),var(--link) 70%,var(--accent));
+         color:#fff;margin:-54px -64px 30px;padding:60px 64px 48px;}
+  .cover h1{color:#fff;border:0;font-size:28px;}
+  .cover p{opacity:.92;font-size:16px;}
+  .note{background:#fff8e6;border-left:4px solid var(--warn);
+        padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;font-size:14px;}
+  .todo{background:#fee2e2;border-left:4px solid var(--danger);
+        padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;font-size:14px;}
+  .todo strong{color:var(--danger);}
+  code{background:var(--soft);padding:1px 6px;border-radius:4px;
+       font-family:Consolas,monospace;font-size:13px;color:var(--primary);}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px;}
+  th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top;}
+  th{background:var(--soft);color:var(--primary);font-weight:600;}
+  ul,ol{padding-left:22px;}
+  li{margin:4px 0;}
+  .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;
+        border-radius:20px;background:var(--soft);color:var(--primary);
+        text-transform:uppercase;letter-spacing:.5px;}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="cover">
+    <p>Design Document</p>
+    <h1>Webapp Quản Lý Quy Trình Thu Mua &amp; Thanh Toán</h1>
+    <p>Công ty CP Bệnh viện Y Dược Sài Gòn — Phase 1 (P2P)</p>
+  </div>
+
+  <div class="note">
+    <b>Skeleton pre-filled từ /grill-me session.</b> Các quyết định đã chốt được populate sẵn.
+    Mục có nhãn <span class="pill" style="background:#fee2e2;color:var(--danger)">TODO</span> cần bạn fill vào trước khi chạy <code>/grill-with-docs</code>.
+  </div>
+
+  <h2>1. Context &amp; Problem</h2>
+
+  <h3>1.1 Tổ chức</h3>
+  <ul>
+    <li><b>Công ty:</b> CP Bệnh viện Y Dược Sài Gòn — phòng khám đa khoa</li>
+    <li><b>Quy mô:</b> ~100 nhân sự, 4 nhân viên kế toán</li>
+    <li><b>Nguồn thu:</b> Bệnh nhân lẻ B2C (TM + CK) qua quầy lễ tân + Hợp đồng khám sức khoẻ định kỳ B2B (doanh nghiệp khách)</li>
+  </ul>
+
+  <h3>1.2 Pain points hiện tại</h3>
+  <ol>
+    <li><b>Quy trình duyệt mua hàng</b> chạy bằng Zalo / email / Excel — không audit trail, không truy vết được ai duyệt cái gì khi nào</li>
+    <li><b>Đề nghị thanh toán</b> không có maker/checker, không có 3-way match, fraud risk cao</li>
+    <li><b>Không biết tiền đang ở đâu</b> — số dư tài khoản ngân hàng phân tán, quỹ tiền mặt không kiểm soát thời gian thực</li>
+    <li><b>Không forecast được dòng tiền</b> — CFO không có visibility 4–12 tuần tới</li>
+    <li><b>Trùng lặp thanh toán</b> — không có cơ chế phát hiện 1 hoá đơn trình 2 lần / 1 đề nghị thanh toán chi 2 lần</li>
+  </ol>
+
+  <h3>1.3 Stack đang dùng (Source of Truth phân chia)</h3>
+  <table>
+    <tr><th>Hệ thống</th><th>SoT cho</th><th>Quan hệ với webapp mới</th></tr>
+    <tr><td>MISA SME (desktop)</td><td>GL, BCTC, hoá đơn điện tử, báo cáo thuế</td><td>Webapp export CSV bút toán/NCC → KTT import qua "Nhập từ Excel"</td></tr>
+    <tr><td>HIS (cùng cho QL bệnh nhân + kho dược/VTYT)</td><td>Bệnh nhân, dịch vụ, viện phí, tồn kho clinical</td><td>Phase 1 KHÔNG integrate (Phase 2 ingest daily summary)</td></tr>
+    <tr><td>Internet banking thủ công (Vietcombank, Eximbank)</td><td>Giao dịch chuyển khoản</td><td>Phase 1 KHÔNG integrate (Phase 2 ingest CSV)</td></tr>
+    <tr><td><b>Webapp mới (cái này)</b></td><td>NCC procurement, PR, PO, GR events, Payment, Audit log</td><td>—</td></tr>
+  </table>
+
+  <h2>2. Goals &amp; Design Principles</h2>
+
+  <h3>2.1 Mục tiêu</h3>
+  <ul>
+    <li>Closed-loop P2P workflow với audit trail đầy đủ</li>
+    <li>Anti-fraud framework 3 trụ cột (xem §6)</li>
+    <li>Visibility cho CFO/GĐ về spend commitment + cash outflow đã/sắp chi</li>
+    <li>Giảm thời gian xử lý 1 PR từ "vài ngày qua Zalo" xuống "trong ngày"</li>
+  </ul>
+
+  <h3>2.2 Design principles</h3>
+  <ul>
+    <li><b>Workflow layer, không phải GL.</b> MISA giữ vai trò kế toán pháp lý. Webapp chỉ là quy trình + control.</li>
+    <li><b>Events only, không track balances.</b> HIS giữ inventory cho clinical ops. Webapp chỉ ghi GR events để đóng PO loop.</li>
+    <li><b>Single chain approval, no thresholds.</b> Ưu tiên tính nhất quán hơn tinh chỉnh. Trade-off rủi ro rubber-stamp được chấp nhận có ý thức.</li>
+    <li><b>Defense in depth cho anti-fraud.</b> DB constraint + App validation + Background detector.</li>
+    <li><b>OFF-system payment với mitigation rõ ràng.</b> Không tích hợp bank API ở Phase 1, dùng QR + screenshot + Phase 2 CSV auto-match.</li>
+    <li><b>Single tenant.</b> Build cho 1 phòng khám cụ thể. Không premature multi-tenant.</li>
+  </ul>
+
+  <h2>3. Users &amp; Roles</h2>
+
+  <table>
+    <tr><th>Role</th><th>Số người</th><th>Quyền chính</th><th>2FA bắt buộc</th></tr>
+    <tr><td>Initiator</td><td>Nhiều (trưởng khoa, hành chính, kỹ thuật)</td><td>Tạo PR</td><td>Không</td></tr>
+    <tr><td>Trưởng khoa</td><td>Mỗi khoa 1 (cũng có thể là Initiator)</td><td>Duyệt PR cấp 1 trong khoa</td><td>Không</td></tr>
+    <tr><td>Kế toán trưởng (KTT)</td><td>1</td><td>Duyệt PR cấp 2, duyệt payment, override 3-way match mismatch, vendor admin (checker)</td><td><b>Có</b></td></tr>
+    <tr><td>Giám đốc (GĐ)</td><td>1</td><td>Duyệt PR cấp 3 (cấp cao nhất), co-sign override overpay, nhận critical alerts</td><td><b>Có</b></td></tr>
+    <tr><td>Thủ kho / Người nhận</td><td>Thủ kho VTYT + hành chính (VPP) + trưởng khoa (dịch vụ → nghiệm thu)</td><td>Xác nhận GR / nghiệm thu</td><td>Không</td></tr>
+    <tr><td>Kế toán thanh toán</td><td>1 (chỉ định cố định trong 4 KT)</td><td>Tạo đề nghị thanh toán, đánh dấu đã chi</td><td><b>Có</b></td></tr>
+    <tr><td>Thủ quỹ</td><td>1 (KHÔNG kiêm KT thanh toán — SoD)</td><td>Chi tiền mặt, kiểm quỹ cuối ngày</td><td>Không</td></tr>
+    <tr><td>Vendor admin</td><td>KTT (maker) + GĐ (checker)</td><td>Thêm/sửa NCC, đặc biệt STK</td><td><b>Có</b></td></tr>
+  </table>
+
+  <div class="todo">
+    <strong>TODO:</strong> Liệt kê tên cụ thể từng người + email + chức vụ → cần cho task discovery #4.
+  </div>
+
+  <h2>4. Domain Model &amp; Workflows</h2>
+
+  <h3>4.1 Core entities</h3>
+  <ul>
+    <li><b>Vendor (Nhà cung cấp / NCC)</b> — webapp là SoT, weekly CSV export sang MISA</li>
+    <li><b>Purchase Requisition (PR)</b> — đề nghị mua hàng, do Initiator tạo</li>
+    <li><b>Purchase Order (PO)</b> — sau khi PR duyệt cuối, hệ thống sinh PO gửi NCC</li>
+    <li><b>GR Event (Goods Receipt Event)</b> — sự kiện nhận hàng/nghiệm thu dịch vụ; KHÔNG track balance</li>
+    <li><b>Invoice (Hoá đơn NCC)</b> — hoá đơn do NCC phát, kế toán nhập vào webapp</li>
+    <li><b>Payment Request (PR-pay)</b> — đề nghị thanh toán, link tới invoice(s)</li>
+    <li><b>Payment Execution (PE)</b> — đánh dấu "đã chi" với bank txn ref hoặc số phiếu chi tiền mặt</li>
+    <li><b>Vendor Advance (Tạm ứng NCC)</b> — chi trước khi có invoice, reconcile với invoice cuối. Hạch toán TK 331. <b>KHÔNG phải</b> "đặt cọc" (TK 244 — defer Phase 2+). Xem ADR-0014.</li>
+    <li><b>Bank Account</b> — VCB, Eximbank (chi NCC). Phase 2 thêm TK nhận thu.</li>
+    <li><b>Cash Fund</b> — quỹ tiền mặt AP, tách biệt với quỹ thu B2C của lễ tân</li>
+    <li><b>Audit Log Entry</b> — append-only, mọi action who/what/when/IP/before-after</li>
+  </ul>
+
+  <h3>4.2 P2P Closed Loop</h3>
+  <pre style="background:var(--soft);padding:14px;border-radius:8px;font-size:13px;line-height:1.5">
+  Initiator tạo PR
+       ↓
+  Trưởng khoa duyệt (L1)
+       ↓
+  KTT duyệt (L2)
+       ↓
+  GĐ duyệt (L3)
+       ↓
+  PO sinh tự động, gửi NCC (email PDF + xuất file)
+       ↓
+  NCC giao hàng / cung cấp dịch vụ
+       ↓
+  Thủ kho/Người nhận xác nhận GR event (hoặc nghiệm thu cho dịch vụ)
+       ↓
+  Kế toán nhập Invoice NCC (3-way match: PO ↔ GR ↔ Invoice)
+       ↓
+  [Nếu match] Kế toán thanh toán tạo PR-pay
+  [Nếu mismatch] BLOCK → KTT override với note → log
+       ↓
+  KTT duyệt PR-pay → GĐ duyệt PR-pay
+       ↓
+  Kế toán thanh toán mở internet banking RIÊNG, scan QR STK từ webapp
+       ↓
+  Chuyển khoản trên bank app
+       ↓
+  Quay lại webapp: paste bank txn ref + upload screenshot → mark "đã chi"
+       ↓
+  Phase 2: CSV bank tự match → confirm hoặc cảnh báo discrepancy
+  </pre>
+
+  <h3>4.3 Approval policy (no thresholds, single chain)</h3>
+  <p>Mọi PR và mọi Payment đi qua chuỗi <b>Initiator → Trưởng khoa → KTT → GĐ</b>, KHÔNG phân theo số tiền. Lý do: ưu tiên tính nhất quán &amp; visibility tối đa cho GĐ.</p>
+  <p><b>Trade-off đã ack:</b> rủi ro rubber-stamp ở GĐ + rủi ro user chia nhỏ PR. Mitigation:</p>
+  <ul>
+    <li>Alert flag khi cùng Initiator + cùng Vendor + cùng Category có ≥ 2 PR trong 7 ngày</li>
+    <li>Dashboard "PR chờ duyệt theo lô" cho GĐ — duyệt batch UX, giảm cảm giác bị spam</li>
+  </ul>
+
+  <h3>4.4 3-Way Match Rules</h3>
+  <table>
+    <tr><th>Field</th><th>Tolerance</th><th>Khi vượt</th></tr>
+    <tr><td>Số lượng</td><td>0%</td><td>BLOCK, KTT override</td></tr>
+    <tr><td>Đơn giá</td><td>0%</td><td>BLOCK, KTT override</td></tr>
+    <tr><td>Thành tiền</td><td>±2% hoặc ±50.000đ (lớn hơn)</td><td>BLOCK trên ngưỡng, KTT override</td></tr>
+    <tr><td>VAT</td><td>0%</td><td>BLOCK, KTT override</td></tr>
+    <tr><td>Nhận thừa qty</td><td>BLOCK tuyệt đối</td><td>Tạo PO mới hoặc trả NCC</td></tr>
+    <tr><td>Nhận thiếu qty</td><td>Allowed</td><td>Partial PO, còn lại chờ hoặc close</td></tr>
+    <tr><td>Nhận trễ &gt; 30 ngày sau PO</td><td>Warn only</td><td>Flag cho CFO, không block</td></tr>
+  </table>
+  <p>Override &gt; 5tr cần GĐ co-sign. CFO review Exception Override Log monthly.</p>
+
+  <h3>4.5 Service procurement (no GR vật chất)</h3>
+  <p>Dịch vụ outsource thay GR bằng <b>Service Confirmation</b> — người yêu cầu/sử dụng dịch vụ ký xác nhận đã nhận dịch vụ. KHÔNG để kế toán tự confirm (maker/checker giữa người yêu cầu &amp; người trả tiền).</p>
+
+  <h2>5. Modules &amp; Screens (Phase 1)</h2>
+
+  <h3>5.1 Module list</h3>
+  <ul>
+    <li><b>Auth</b> — login, 2FA cho roles sensitive</li>
+    <li><b>Vendor Master</b> — CRUD NCC với maker/checker, STK change control</li>
+    <li><b>PR Workflow</b> — tạo PR, duyệt theo chuỗi</li>
+    <li><b>PO Generation</b> — auto sinh sau PR duyệt cuối</li>
+    <li><b>GR Events</b> — xác nhận nhận hàng / nghiệm thu</li>
+    <li><b>Invoice Intake</b> — kế toán nhập HĐ NCC với anti-duplicate check</li>
+    <li><b>3-Way Match Engine</b> — validate, BLOCK, override workflow</li>
+    <li><b>Payment Request</b> — tạo PR-pay link invoice(s), duyệt theo chuỗi</li>
+    <li><b>Payment Execution</b> — QR STK, mark đã chi, upload screenshot</li>
+    <li><b>Vendor Advance</b> (Tạm ứng NCC) — chi trước, reconcile sau</li>
+    <li><b>Cash Fund Management</b> — quỹ tiền mặt AP (≤ 5tr/giao dịch)</li>
+    <li><b>Audit Log Viewer</b> — search/filter cho CFO</li>
+    <li><b>Reports</b> — AP Aging, Spend Analysis, Exception Override Log, Vendor Master Change Log, Possible Duplicates Dashboard, Outstanding Advances List</li>
+    <li><b>MISA Export</b> — weekly CSV cho Vendor master + Payment vouchers</li>
+    <li><b>Notification</b> — in-app + email qua Resend (domain riêng)</li>
+  </ul>
+
+  <h3>5.2 Default landing views per role</h3>
+  <table>
+    <tr><th>Role</th><th>Landing view</th></tr>
+    <tr><td>Initiator</td><td>"PR của tôi" — status từng PR + nút "Tạo PR mới"</td></tr>
+    <tr><td>Trưởng khoa</td><td>"Chờ tôi duyệt" — PR thành viên khoa, sort cũ nhất trước</td></tr>
+    <tr><td>KTT</td><td>"Chờ KTT duyệt" + "Exception cần override" + "Vendor master changes 7d"</td></tr>
+    <tr><td>GĐ</td><td>"Chờ GĐ duyệt" + "Critical alerts" (STK change, override &gt;5tr, split PR nghi vấn)</td></tr>
+    <tr><td>Kế toán thanh toán + Thủ quỹ</td><td>"Payment queue" — đã duyệt sẵn sàng chi + số dư quỹ TM</td></tr>
+    <tr><td>CFO (read-only audit)</td><td>"Possible Duplicates Dashboard" + Exception Override Log + Vendor Master Change Log</td></tr>
+  </table>
+
+  <h3>5.3 Reports (Phase 1, Excel export)</h3>
+  <ul>
+    <li><b>AP Aging</b> — outstanding payable theo NCC × age bucket (0–30 / 31–60 / 61–90 / 90+)</li>
+    <li><b>Spend Analysis</b> — by category × vendor × department × month</li>
+    <li><b>Exception Override Log</b> — ai override 3-way match mismatch, lý do</li>
+    <li><b>Vendor Master Change Log</b> — đặc biệt STK changes, vendor mới tạo</li>
+    <li><b>Possible Duplicates Dashboard</b> — file hash trùng, invoice number gần giống (Levenshtein ≤ 2), overpay blocked, override log</li>
+    <li><b>Outstanding Advances List</b> — tạm ứng đã chi nhưng chưa reconcile invoice</li>
+  </ul>
+
+  <h2>6. Security &amp; Audit</h2>
+
+  <h3>6.1 Anti-fraud framework — 3 pillars</h3>
+
+  <p><b>Pillar 1: Maker/Checker + Segregation of Duties</b></p>
+  <ul>
+    <li>Tạo PR ≠ duyệt PR (cấp trên trực tiếp)</li>
+    <li>Đề nghị thanh toán ≠ duyệt thanh toán</li>
+    <li>Duyệt thanh toán ≠ thực hiện chi (bank/cash)</li>
+    <li>Thủ quỹ ≠ kế toán thanh toán</li>
+    <li>Thêm/sửa NCC: maker (KTT) + checker (GĐ)</li>
+    <li>Sửa STK NCC: maker/checker + log riêng + email GĐ ngay + giữ payment 30 ngày sau STK change để 2-eyes co-sign release</li>
+  </ul>
+
+  <p><b>Pillar 2: 3-Way Match Strict</b></p>
+  <ul>
+    <li>PO ↔ GR ↔ Invoice phải match (xem §4.4)</li>
+    <li>Service Confirmation thay GR cho dịch vụ — người sử dụng ký</li>
+    <li>Override BẮT BUỘC ghi note + log + CFO review monthly</li>
+  </ul>
+
+  <p><b>Pillar 3: Anti-Duplicate (3-layer defense)</b></p>
+  <ul>
+    <li><b>Layer 1 — DB constraints:</b>
+      <ul>
+        <li><code>UNIQUE (vendor_id, invoice_number, year)</code> + <code>UNIQUE (e_invoice_code)</code></li>
+        <li><code>UNIQUE (payment_request_id)</code> trong Payment Execution</li>
+        <li><code>UNIQUE (bank_account_id, bank_txn_ref)</code></li>
+      </ul>
+    </li>
+    <li><b>Layer 2 — Application validation:</b> UI warn trước submit, check file SHA256 hash, check similar invoice numbers (Levenshtein), check overpay (sum payments ≤ invoice total)</li>
+    <li><b>Layer 3 — Background detector:</b> cron 5 phút scan DB tìm patterns vượt qua 2 lớp trên (race condition, manual SQL, restored backup) → email CFO ngay</li>
+  </ul>
+
+  <p><b>Override policy:</b></p>
+  <ul>
+    <li>Invoice duplicate warning: KTT override với note, log riêng</li>
+    <li>Overpay warning: KTT + GĐ co-sign, log riêng</li>
+    <li>Payment Execution duplicate (D3): <b>KHÔNG có override</b></li>
+  </ul>
+
+  <h3>6.2 Authentication</h3>
+  <ul>
+    <li>Email + password</li>
+    <li>2FA TOTP bắt buộc cho: KTT, GĐ, Kế toán thanh toán, Vendor admin</li>
+    <li>Session timeout 30 phút idle</li>
+    <li>Account lockout sau 5 lần fail trong 15 phút</li>
+  </ul>
+
+  <h3>6.3 Audit log</h3>
+  <ul>
+    <li>Log mọi action: who / what / when / IP / before-after value</li>
+    <li>Append-only table (no UPDATE/DELETE), UUID FK</li>
+    <li>Schema riêng <code>audit</code> trong cùng Postgres</li>
+    <li><b>Retention 10 năm</b> (Luật Kế toán VN Điều 41)</li>
+    <li>Backup nightly + weekly off-site (Cloudflare R2 versioned bucket)</li>
+    <li>Searchable UI cho CFO: filter by user / action type / entity / date range</li>
+  </ul>
+
+  <h3>6.4 Document storage</h3>
+  <ul>
+    <li><b>Cloudflare R2</b> (versioned bucket, immutable retention policy)</li>
+    <li>~5GB/năm estimate</li>
+    <li>File types: HĐ NCC PDF/ảnh, biên bản giao nhận, bank confirmation screenshot, báo giá, hợp đồng</li>
+    <li>Signed URL access, không public</li>
+    <li>Backup: bucket versioning, không cho kế toán xoá file (audit immutability)</li>
+  </ul>
+
+  <h2>7. Tech Stack &amp; Hosting</h2>
+
+  <ul>
+    <li><b>Build:</b> solo + Claude Code AI assist</li>
+    <li><b>Frontend + Backend:</b> Next.js (App Router) — mono-repo</li>
+    <li><b>Database:</b> Postgres + Prisma ORM</li>
+    <li><b>Auth:</b> Auth.js (email + password + TOTP 2FA)</li>
+    <li><b>Styling:</b> Tailwind CSS, tokens từ <code>prototype.html</code></li>
+    <li><b>File storage:</b> Cloudflare R2 (S3-compatible)</li>
+    <li><b>Email:</b> Resend, sender từ domain riêng <code>webapp@bvyduocsg.vn</code></li>
+    <li><b>Hosting:</b> VPS VN (FPT Cloud / Vinastar tương đương), 2vCPU/4GB, Postgres managed hoặc tự host</li>
+    <li><b>Single tenant</b> — không multi-tenant Phase 1</li>
+  </ul>
+
+  <h2>8. Notifications</h2>
+
+  <ul>
+    <li><b>Channel Phase 1:</b> In-app (web push + badge) + Email (Resend)</li>
+    <li><b>Phase 2:</b> Zalo OA notification (cần verification 2–3 tuần)</li>
+    <li><b>Approval request:</b> in-app ngay + email sau 5 phút debounce</li>
+    <li><b>Reminder:</b> &gt; 24h pending → email reminder + cc CFO</li>
+    <li><b>Critical alert</b> (STK change, override, split PR nghi vấn): email NGAY cho CFO/GĐ, no debounce</li>
+    <li><b>Daily digest:</b> 7h sáng cho KTT/GĐ — pending approvals + alerts hôm qua</li>
+  </ul>
+
+  <h2>9. Integration với hệ thống có sẵn</h2>
+
+  <h3>9.1 MISA SME (one-way export)</h3>
+  <ul>
+    <li>Weekly CSV export tay: Vendor master changes + Payment vouchers (chi NCC)</li>
+    <li>KTT import qua menu <b>"Nhập từ Excel"</b> của MISA SME</li>
+    <li>KHÔNG có API, KHÔNG có sync 2 chiều</li>
+  </ul>
+  <div class="todo">
+    <strong>TODO (discovery task):</strong> KTT audit MISA chart of accounts — list mã chi phí 642x/627x cho từng category + mã cost center theo khoa. Block payment module nếu chưa có.
+  </div>
+
+  <h3>9.2 HIS</h3>
+  <p>Phase 1: KHÔNG integrate. Thủ kho dual entry (HIS cho clinical + webapp cho procurement event). Mitigation: webapp chỉ track events không track balances → ~30s/PO extra.</p>
+  <p>Phase 2: Ingest daily revenue summary từ HIS cho cash visibility.</p>
+
+  <h3>9.3 Bank</h3>
+  <p>Phase 1: OFF-system. Kế toán mở internet banking riêng, scan QR STK từ webapp, chuyển khoản, paste bank txn ref + screenshot.</p>
+  <p>Phase 2: Ingest CSV sao kê Vietcombank + Eximbank → auto-match với payment execution.</p>
+
+  <h2>10. Rollout Plan</h2>
+
+  <h3>10.1 Phase plan (đích cuối)</h3>
+  <table>
+    <tr><th>Phase</th><th>Scope</th><th>Timeline</th></tr>
+    <tr><td><b>Phase 1 (đang grill)</b></td><td>P2P closed loop cho VTYT tiêu hao + hoá chất XN + VPP + dịch vụ outsource</td><td>15–18 tuần</td></tr>
+    <tr><td>Phase 2</td><td>AR B2B (HĐ khám SK định kỳ) + Cash visibility + Zalo OA + Batch payment + CSV bank auto-match</td><td>TBD</td></tr>
+    <tr><td>Phase 3</td><td>Cash flow forecast + Dược phẩm</td><td>TBD</td></tr>
+    <tr><td>Phase 4</td><td>Budget management + TTBYT (capex)</td><td>TBD</td></tr>
+  </table>
+
+  <h3>10.2 Phase 1 build milestones</h3>
+  <table>
+    <tr><th>Milestone</th><th>Tuần</th></tr>
+    <tr><td>Discovery + prerequisite tasks (domain, VPS, R2, MISA chart audit, role list, sample data)</td><td>1–2</td></tr>
+    <tr><td>Foundation (auth + 2FA, vendor master với maker/checker, document upload, audit log)</td><td>2–3</td></tr>
+    <tr><td>PR + Approval workflow</td><td>2</td></tr>
+    <tr><td>GR events + 3-way match + Service Confirmation</td><td>1.5</td></tr>
+    <tr><td>Payment Request + Execution + Cash fund + <b>Vendor Advance (Tạm ứng NCC)</b></td><td>3</td></tr>
+    <tr><td>Dashboards + Reports + Notifications</td><td>1.5</td></tr>
+    <tr><td>MISA Export CSV</td><td>1</td></tr>
+    <tr><td>UAT + training</td><td>1</td></tr>
+    <tr><td>Parallel run + bug fix + cutover</td><td>2–3</td></tr>
+  </table>
+
+  <h3>10.3 Acceptance criteria</h3>
+  <ul>
+    <li>P2P loop end-to-end chạy thành công cho <b>100% PR thật trong 2 tuần parallel run</b>, cả 4 category</li>
+    <li>Không critical bug treo &gt; 24h</li>
+    <li>5 views + 4 reports + 2 anti-fraud reports hoạt động đúng</li>
+    <li>MISA export CSV được KTT test import thành công</li>
+    <li>Audit log đầy đủ, CFO check được lịch sử</li>
+    <li>2FA hoạt động cho KTT/GĐ/Kế toán thanh toán</li>
+    <li>Backup nightly chạy + restore test thành công 1 lần</li>
+  </ul>
+
+  <h3>10.4 Cutover strategy</h3>
+  <ul>
+    <li><b>Tuần 1–2 parallel run:</b> nhập PR vào CẢ webapp lẫn Zalo/Excel cũ. Cuối tuần compare discrepancy.</li>
+    <li><b>Tuần 3 cutover:</b> nếu &lt; 5% discrepancy → webapp = SoT chính thức. Zalo/Excel cấm dùng cho mua sắm.</li>
+    <li><b>Tuần 4+ hypercare:</b> daily standup 15 phút với KTT bắt issue sớm.</li>
+    <li><b>Sign-off:</b> KTT + GĐ co-sign. CFO veto power.</li>
+  </ul>
+
+  <h3>10.5 Open risks (đã ack)</h3>
+  <ol>
+    <li><b>No-threshold approval</b> → rubber-stamp risk. Mitigation: alert flag + batch dashboard. Revisit nếu rubber-stamp rõ sau 3 tháng.</li>
+    <li><b>Webapp standalone Phase 1</b> → thủ kho dual entry. Mitigation: events only.</li>
+    <li><b>Solo + AI 4 tháng</b> → ambitious. Mitigation: parallel run + hypercare. Cần ≥ 20h/tuần dành riêng.</li>
+    <li><b>OFF-system payment</b> → STK typo fraud window. Mitigation: QR + screenshot + Phase 2 CSV auto-match.</li>
+  </ol>
+
+  <hr style="margin:40px 0;border:0;border-top:1px solid var(--line)">
+  <p style="color:var(--muted);font-size:13px;text-align:center">
+    Document generated từ <code>/grill-me</code> session. Cập nhật khi quyết định thay đổi.
+    Iterate trước khi chạy <code>/grill-with-docs</code>.
+  </p>
+
+</div>
+</body>
+</html>

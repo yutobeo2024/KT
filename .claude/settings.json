@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git branch:*)",
+      "Bash(git remote:*)",
+      "Bash(gh issue list:*)",
+      "Bash(gh issue view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh label list:*)",
+      "Bash(ls:*)",
+      "Bash(pwd)",
+      "Bash(cat:*)",
+      "PowerShell(Get-ChildItem:*)",
+      "PowerShell(Get-Content:*)",
+      "PowerShell(Test-Path:*)",
+      "Bash(bash ./scripts/run-verify.sh:*)",
+      "Bash(bash ./scripts/scan-secrets.sh:*)",
+      "Bash(bash ./scripts/check-skills-drift.sh:*)",
+      "Bash(bash ./scripts/sync-skills.sh:*)",
+      "Bash(bash ./scripts/sync-agents-md.sh:*)",
+      "Bash(bash ./scripts/framework-metrics.sh:*)"
+    ],
+    "deny": [
+      "Bash(rm -rf:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean -f:*)",
+      "Bash(git checkout --:*)",
+      "PowerShell(Remove-Item -Recurse -Force:*)",
+      "Bash(rm -fr:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push --mirror:*)",
+      "Bash(git push --delete:*)",
+      "Bash(sudo:*)",
+      "Bash(chmod -R 777:*)",
+      "Bash(dd:*)",
+      "Bash(mkfs:*)",
+      "PowerShell(Remove-Item -Force -Recurse:*)"
+    ]
+  },
+  "env": {
+    "CLAUDE_PROJECT_FRAMEWORK": "karpathy-pocock-v2"
+  }
+}

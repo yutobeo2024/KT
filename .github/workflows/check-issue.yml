@@ -1,0 +1,67 @@
+name: check-issue
+
+# Runs whenever an issue is opened, edited, or relabeled.
+# Validates that ready-for-agent issues have a complete Design references section.
+
+on:
+  issues:
+    types: [opened, edited, labeled, reopened]
+
+permissions:
+  issues: write       # to post the failure comment
+  contents: read
+
+jobs:
+  design-references:
+    runs-on: ubuntu-latest
+    if: contains(github.event.issue.labels.*.name, 'ready-for-agent')
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run check-issue-completeness
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          bash ./scripts/check-issue-completeness.sh --issue ${{ github.event.issue.number }} > check.out 2>&1
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+          cat check.out
+          {
+            echo 'report<<EOF_REPORT'
+            cat check.out
+            echo 'EOF_REPORT'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Comment on issue (failure path)
+        if: steps.check.outputs.exit != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat <<'EOF' > comment.md
+          ## ⚠ ready-for-agent gate failed: Design references missing
+
+          This issue is labeled `ready-for-agent` but its body does not satisfy the [Design references convention](../blob/main/CLAUDE.md#frontend-issue-convention-to-issues).
+
+          **Required:** a `Design references` section with three sub-items:
+          - **Components reused** (from `docs/design/prototype.html`)
+          - **Tokens used** (from `CONTEXT.md` § Design System)
+          - **New components/tokens needed** (usually: `none`)
+
+          **OR**, if this slice is backend-only / non-visual, write any of: `N/A`, `Backend-only`, `Non-visual slice`, `No UI` inside that section.
+
+          See: [`docs/playbook/05-faq.md`](../blob/main/docs/playbook/05-faq.md) "Issue frontend phải có 'Design references' — vì sao?"
+
+          <details><summary>Raw check output</summary>
+
+          ```
+          ${{ steps.check.outputs.report }}
+          ```
+
+          </details>
+          EOF
+          gh issue comment ${{ github.event.issue.number }} --body-file comment.md
+
+      - name: Fail the job if check failed
+        if: steps.check.outputs.exit != '0'
+        run: exit 1

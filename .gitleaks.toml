@@ -1,0 +1,30 @@
+# gitleaks configuration — content-level secret scanning.
+#
+# Used by the CI step in .github/workflows/verify.yml (gitleaks-action), which
+# scans deeper than the zero-dependency fallback in scripts/scan-secrets.*.
+# Docs: https://github.com/gitleaks/gitleaks
+#
+# The pre-commit hook does NOT depend on gitleaks being installed — it uses the
+# built-in regex scanner. gitleaks here is the deeper CI safety net.
+
+title = "karpathy-pocock-v2 secret scan"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Framework files that legitimately contain secret-shaped strings"
+paths = [
+  '''\.env\.example$''',
+  '''docs/design/.*\.example\.html$''',
+  '''docs/playbook/.*\.md$''',
+  '''docs/adr/.*\.md$''',
+  '''scripts/scan-secrets\.(sh|ps1)$''',
+  '''\.gitleaks\.toml$''',
+  '''\.githooks/.*''',
+  '''skills-lock\.json$''',
+]
+# A line containing this marker is intentionally exempt (use sparingly).
+regexes = [
+  '''gitleaks:allow''',
+]

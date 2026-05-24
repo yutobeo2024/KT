@@ -1,0 +1,47 @@
+name: Feature request
+description: A new capability or improvement.
+title: "[feat] "
+labels: ["type: feature", "needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Whose problem is this? What is the current pain?
+      placeholder: As a <role>, when I <situation>, I cannot <outcome>, because <constraint>.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution (rough)
+      description: One paragraph. AI agents will refine via /grill-with-docs and /to-prd.
+    validations:
+      required: true
+
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Explicitly out of scope
+      description: What this feature should NOT do, so reviewers don't ask.
+
+  - type: textarea
+    id: success
+    attributes:
+      label: How will we know it works?
+      description: Acceptance criteria, verifiable. ("X test passes" beats "feels fast")
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: next-steps
+    attributes:
+      label: Next-step suggestion
+      options:
+        - label: This needs /grill-with-docs before any implementation.
+          required: false
+        - label: Domain terminology may be affected (CONTEXT.md update likely).
+          required: false
+        - label: Likely requires an ADR.
+          required: false

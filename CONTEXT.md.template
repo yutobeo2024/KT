@@ -1,0 +1,57 @@
+# CONTEXT — Ubiquitous Language
+
+> **What this file is for:** Every concept your domain has that *isn't* a plain programming term goes here. AI agents read this before writing code so they use *your* vocabulary, not generic ones.
+>
+> **How to grow it:** Use `/grill-with-docs` — it adds entries here as decisions crystallize. Manual edits welcome too. Keep entries short; link to ADRs for the why.
+>
+> **Delete this preamble after first edit.**
+
+---
+
+## Project
+
+- **Name:** `<project-name>`
+- **One-line purpose:** _What problem does this webapp solve, for whom?_
+- **Out of scope (explicit):** _What this project will deliberately not do._
+
+## Core nouns (entities, value objects)
+
+| Term | Definition | Notes |
+|---|---|---|
+| _e.g._ Tenant | An organization that has signed up. One Tenant has many Users. | Identified by `tenantId` (ULID). |
+| | | |
+
+## Core verbs (use cases, commands)
+
+| Term | Definition | Notes |
+|---|---|---|
+| _e.g._ Onboard a tenant | Create a Tenant + initial Admin user + default settings. | Transactional; rolled back on any sub-step failure. |
+| | | |
+
+## States & lifecycle
+
+| Term | Definition | Allowed transitions |
+|---|---|---|
+| _e.g._ `draft` | A document being edited; not visible to consumers. | `draft → published`, `draft → archived` |
+| | | |
+
+## Roles & permissions
+
+| Role | Can | Cannot |
+|---|---|---|
+| _e.g._ `Admin` | manage Users, change billing | delete the Tenant |
+| | | |
+
+## Synonyms / forbidden words
+
+| Use this | Not this | Why |
+|---|---|---|
+| _e.g._ `Tenant` | `Customer`, `Org`, `Account` | "Customer" already means a billed entity in `docs/adr/0003-billing.md`. |
+| | | |
+
+## External integrations
+
+| System | What we use it for | Glossary mapping |
+|---|---|---|
+| _e.g._ Stripe | Subscription billing | Their "Customer" = our `BillingAccount`. |
+| | | |

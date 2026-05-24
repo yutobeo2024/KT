@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Pre-commit guardrails. Karpathy-Pocock framework (v2).
+# Bypass with: git commit --no-verify  (document why in the commit message).
+#
+# v2 additions: content-level secret scan (7) + ADR immutability covers
+# modification, not just deletion (6). See docs/adr/0004-enforcement-hardening.md.
+
+set -euo pipefail
+
+# Colors (no-op if not a TTY)
+RED=$'\e[31m'; YELLOW=$'\e[33m'; GREEN=$'\e[32m'; RESET=$'\e[0m'
+fail() { echo "${RED}[blocked]${RESET} $*" >&2; exit 1; }
+warn() { echo "${YELLOW}[warn]${RESET} $*" >&2; }
+
+# 1. Block direct commits to main/master
+branch=$(git symbolic-ref --short HEAD 2>/dev/null || echo "DETACHED")
+if [[ "$branch" == "main" || "$branch" == "master" ]]; then
+  fail "Direct commits to '$branch' are blocked. Create a feature branch."
+fi
+
+# Staged files (added/modified/copied, NUL-separated for safety)
+staged=$(git diff --cached --name-only --diff-filter=ACM -z | tr '\0' '\n')
+[[ -z "$staged" ]] && exit 0
+
+# 2. Block files > 5 MB
+while IFS= read -r f; do
+  [[ -z "$f" || ! -f "$f" ]] && continue
+  size=$(wc -c < "$f")
+  if (( size > 5242880 )); then
+    fail "File >5MB: $f ($size bytes). Use Git LFS or exclude from commit."
+  fi
+done <<< "$staged"
+
+# 3. Block secret-shaped files (.env, .pem, .key) — allow .env.example
+while IFS= read -r f; do
+  case "$f" in
+    .env|.env.*|*/.env|*/.env.*)
+      [[ "$f" == *.example ]] && continue
+      fail "Looks like a secrets file: $f. If it's truly safe, rename with .example suffix."
+      ;;
+    *.pem|*.key|*.pfx|*.p12)
+      fail "Crypto material: $f. Do not commit."
+      ;;
+  esac
+done <<< "$staged"
+
+# 4. Block merge conflict markers in staged content
+if git diff --cached --check >/dev/null 2>&1; then
+  :
+else
+  fail "Merge conflict markers detected in staged changes. Resolve before committing."
+fi
+
+# 5. Block obvious debug leftovers in code files
+debug_pattern='console\.(log|debug)|debugger;|binding\.pry|pdb\.set_trace|dbg!'
+code_exts='\.(js|jsx|ts|tsx|mjs|cjs|py|rb|rs|go|java|kt|swift)$'
+while IFS= read -r f; do
+  [[ -z "$f" ]] && continue
+  if [[ "$f" =~ $code_exts ]]; then
+    if git diff --cached -- "$f" | grep -E "^\+.*${debug_pattern}" >/dev/null 2>&1; then
+      warn "Debug leftover suspected in: $f"
+      warn "  (matches: console.log/debugger/pdb/etc.)"
+      warn "  Use --no-verify if intentional, otherwise remove the line."
+      fail "Debug-statement guardrail tripped."
+    fi
+  fi
+done <<< "$staged"
+
+# 6. ADR immutability — numbered ADRs are append-only.
+#    Accepted/Superseded ADRs may NOT be deleted, renamed, or modified.
+#    Proposed/Draft ADRs may still be edited (warned, not blocked).
+#    docs/adr/README.md and docs/adr/template.md are always editable.
+while IFS= read -r line; do
+  status=$(echo "$line" | awk '{print $1}')
+  path=$(echo "$line" | awk '{print $2}')
+  case "$path" in
+    docs/adr/[0-9][0-9][0-9][0-9]-*.md)
+      case "$status" in
+        D)
+          fail "ADR deletion blocked: $path. To revise, write a NEW ADR (status: 'Superseded by NNNN')."
+          ;;
+        R*)
+          fail "ADR rename blocked: $path. Accepted ADRs are immutable; write a new superseding ADR."
+          ;;
+        M)
+          adr_status=$(git show ":$path" 2>/dev/null | grep -iE '^status:' | head -1 | tr -d '\r')
+          if echo "$adr_status" | grep -qiE 'accepted|superseded'; then
+            fail "ADR modification blocked: $path is '${adr_status}'. Accepted ADRs are immutable — write a new superseding ADR."
+          else
+            warn "ADR $path modified (status not yet Accepted — allowed). Once Accepted it becomes immutable."
+          fi
+          ;;
+      esac
+      ;;
+  esac
+done < <(git diff --cached --name-status --diff-filter=DMR)
+
+# 7. Content-level secret scan (catches hard-coded keys/tokens inside code).
+#    Zero-dependency regex scanner; gitleaks adds depth in CI.
+if [[ -f scripts/scan-secrets.sh ]]; then
+  if ! bash scripts/scan-secrets.sh --staged; then
+    fail "Secret-content guardrail tripped (see scan output above). Bypass only with --no-verify + written reason."
+  fi
+fi
+
+echo "${GREEN}[+] pre-commit checks passed${RESET}"

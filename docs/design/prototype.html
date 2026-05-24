@@ -1,0 +1,2638 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype — P2P Bệnh viện Y Dược Sài Gòn</title>
+<style>
+  /* =====================================================================
+     DESIGN TOKENS (palette canon)
+     scripts/check-design-conformance.* parses này — mọi hex trong code FE
+     phải lấy từ đây.
+     ===================================================================== */
+  :root{
+    --primary:#0c4a6e;
+    --primary-hover:#075985;
+    --accent:#0d9488;
+    --accent-hover:#0f766e;
+    --link:#0284c7;
+    --bg:#f8fafc;
+    --surface:#ffffff;
+    --ink:#1e293b;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --soft:#f1f5f9;
+    --warn:#d97706;
+    --warn-soft:#fef3c7;
+    --danger:#dc2626;
+    --danger-soft:#fee2e2;
+    --ok:#16a34a;
+    --ok-soft:#dcfce7;
+    --info:#0284c7;
+    --info-soft:#e0f2fe;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);font-size:14px;line-height:1.55;}
+  button{font-family:inherit;cursor:pointer;}
+  a{color:var(--link);text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  /* Top bar */
+  .topbar{background:var(--primary);color:#fff;display:flex;
+          align-items:center;padding:0 22px;height:58px;}
+  .topbar .brand{font-weight:700;font-size:15px;}
+  .topbar .brand small{opacity:.75;font-weight:400;margin-left:8px;}
+  .spacer{flex:1;}
+  .user-chip{background:rgba(255,255,255,.12);padding:6px 12px;
+             border-radius:20px;font-size:12.5px;display:flex;
+             align-items:center;gap:8px;}
+  .user-chip select{background:transparent;color:#fff;border:0;
+                    font-size:12px;cursor:pointer;outline:0;}
+  .user-chip select option{color:var(--ink);}
+
+  /* Shell */
+  .shell{display:flex;min-height:calc(100vh - 58px);}
+  .side{width:248px;background:var(--surface);border-right:1px solid var(--line);
+        padding:18px 0;flex-shrink:0;}
+  .side .nav-section{padding:0 18px;color:var(--muted);font-size:11px;
+                     text-transform:uppercase;letter-spacing:1.2px;
+                     font-weight:700;margin:14px 0 6px;}
+  .side .nav-item{display:flex;align-items:center;gap:10px;
+                  padding:9px 18px;color:var(--ink);font-size:13.5px;
+                  cursor:pointer;border-left:3px solid transparent;}
+  .side .nav-item:hover{background:var(--soft);}
+  .side .nav-item.active{background:var(--info-soft);border-left-color:var(--accent);
+                         color:var(--primary);font-weight:600;}
+  .side .nav-item .count{margin-left:auto;background:var(--danger);color:#fff;
+                         font-size:10px;font-weight:700;padding:1px 7px;
+                         border-radius:10px;}
+  .main{flex:1;padding:24px 30px;overflow:auto;}
+
+  /* Page header */
+  .page-header{margin-bottom:20px;}
+  .page-header h1{font-size:22px;color:var(--primary);font-weight:700;}
+  .page-header .subtitle{color:var(--muted);font-size:13px;margin-top:3px;}
+
+  /* KPI cards */
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);
+         gap:14px;margin-bottom:22px;}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;
+        padding:16px 18px;border-top:3px solid var(--line);}
+  .card .lbl{font-size:11.5px;color:var(--muted);
+             text-transform:uppercase;letter-spacing:.5px;font-weight:600;}
+  .card .val{font-size:26px;font-weight:700;color:var(--primary);margin-top:6px;}
+  .card .sub{font-size:11.5px;color:var(--muted);margin-top:3px;}
+  .card.ok{border-top-color:var(--ok);}
+  .card.warn{border-top-color:var(--warn);}
+  .card.danger{border-top-color:var(--danger);}
+  .card.info{border-top-color:var(--info);}
+
+  /* Panel */
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;
+         padding:18px 20px;margin-bottom:18px;}
+  .panel-header{display:flex;align-items:center;margin-bottom:14px;}
+  .panel-header h2{font-size:15px;color:var(--primary);font-weight:600;}
+  .panel-header .actions{margin-left:auto;display:flex;gap:8px;}
+
+  /* Badges */
+  .badge{display:inline-block;font-size:10.5px;font-weight:700;
+         padding:3px 9px;border-radius:20px;text-transform:uppercase;
+         letter-spacing:.4px;}
+  .badge-ok{background:var(--ok-soft);color:var(--ok);}
+  .badge-warn{background:var(--warn-soft);color:#92400e;}
+  .badge-danger{background:var(--danger-soft);color:var(--danger);}
+  .badge-info{background:var(--info-soft);color:var(--info);}
+  .badge-muted{background:var(--soft);color:var(--muted);}
+
+  /* Buttons */
+  .btn{background:var(--accent);color:#fff;border:0;padding:8px 14px;
+       border-radius:8px;font-size:12.5px;font-weight:600;
+       transition:background .15s;}
+  .btn:hover{background:var(--accent-hover);}
+  .btn.primary{background:var(--primary);}
+  .btn.primary:hover{background:var(--primary-hover);}
+  .btn.ghost{background:var(--surface);color:var(--link);border:1px solid var(--line);}
+  .btn.ghost:hover{background:var(--soft);}
+  .btn.danger{background:var(--danger);}
+  .btn.danger:hover{background:#b91c1c;}
+  .btn.sm{padding:5px 10px;font-size:11.5px;}
+
+  /* Table */
+  table.data{width:100%;border-collapse:collapse;font-size:13px;}
+  table.data th{background:var(--soft);color:var(--primary);
+                font-weight:600;text-align:left;padding:9px 12px;
+                border-bottom:2px solid var(--line);font-size:11.5px;
+                text-transform:uppercase;letter-spacing:.4px;}
+  table.data td{padding:11px 12px;border-bottom:1px solid var(--line);
+                vertical-align:middle;}
+  table.data tr:hover td{background:var(--soft);}
+  table.data .num{text-align:right;font-variant-numeric:tabular-nums;}
+
+  /* Approval flow chips */
+  .flow{display:flex;align-items:center;gap:6px;font-size:11.5px;}
+  .flow .step{display:flex;align-items:center;gap:5px;
+              padding:3px 9px;border-radius:14px;background:var(--soft);}
+  .flow .step.done{background:var(--ok-soft);color:var(--ok);}
+  .flow .step.current{background:var(--info-soft);color:var(--info);font-weight:700;}
+  .flow .arrow{color:var(--muted);}
+
+  /* Alerts */
+  .alert{padding:12px 16px;border-radius:8px;margin-bottom:14px;
+         display:flex;align-items:flex-start;gap:12px;font-size:13.5px;}
+  .alert-warn{background:var(--warn-soft);color:#92400e;
+              border-left:4px solid var(--warn);}
+  .alert-danger{background:var(--danger-soft);color:var(--danger);
+                border-left:4px solid var(--danger);}
+  .alert-info{background:var(--info-soft);color:var(--info);
+              border-left:4px solid var(--info);}
+  .alert .icon{font-size:18px;flex-shrink:0;}
+  .alert b{display:block;margin-bottom:2px;}
+
+  /* QR mock */
+  .qr-card{display:flex;gap:18px;align-items:center;
+           background:var(--soft);border:1px dashed var(--line);
+           border-radius:10px;padding:18px;margin-bottom:14px;}
+  .qr-img{width:120px;height:120px;background:repeating-linear-gradient(
+            45deg,var(--ink) 0 4px,#fff 4px 8px);
+          border:6px solid #fff;border-radius:8px;flex-shrink:0;}
+  .qr-info .label{font-size:11.5px;color:var(--muted);
+                  text-transform:uppercase;letter-spacing:.5px;font-weight:600;}
+  .qr-info .stk{font-size:22px;font-weight:700;color:var(--primary);
+                font-variant-numeric:tabular-nums;letter-spacing:1px;}
+  .qr-info .amount{font-size:16px;color:var(--ink);font-weight:600;margin-top:4px;}
+  .qr-info .vendor{font-size:13px;color:var(--muted);margin-top:2px;}
+
+  /* Form */
+  .form-row{display:flex;gap:14px;margin-bottom:12px;}
+  .form-field{flex:1;}
+  .form-field label{display:block;font-size:11.5px;color:var(--muted);
+                    text-transform:uppercase;letter-spacing:.4px;
+                    font-weight:600;margin-bottom:5px;}
+  .form-field input,.form-field select,.form-field textarea{
+    width:100%;padding:9px 12px;border:1px solid var(--line);
+    border-radius:7px;font-size:13.5px;font-family:inherit;color:var(--ink);
+    background:var(--surface);}
+  .form-field input:focus,.form-field select:focus{outline:0;border-color:var(--accent);}
+
+  /* Pages — hide/show via JS routing */
+  .page{display:none;}
+  .page.active{display:block;}
+
+  /* Placeholder TODO */
+  .todo-note{background:var(--danger-soft);border-left:4px solid var(--danger);
+             padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0;
+             font-size:12.5px;color:var(--danger);}
+
+  /* ===== Modal ===== */
+  .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.55);
+                  display:none;align-items:flex-start;justify-content:center;
+                  z-index:100;padding-top:60px;overflow-y:auto;}
+  .modal-backdrop.open{display:flex;}
+  .modal{background:var(--surface);border-radius:14px;width:560px;max-width:92vw;
+         box-shadow:0 25px 60px rgba(0,0,0,.25);overflow:hidden;margin-bottom:60px;}
+  .modal.lg{width:760px;}
+  .modal.sm{width:420px;}
+  .modal-header{padding:18px 22px;border-bottom:1px solid var(--line);
+                display:flex;align-items:center;}
+  .modal-header h3{color:var(--primary);font-size:16px;font-weight:600;}
+  .modal-header .x{margin-left:auto;background:transparent;border:0;
+                   font-size:22px;color:var(--muted);cursor:pointer;line-height:1;}
+  .modal-body{padding:20px 22px;}
+  .modal-footer{padding:14px 22px;border-top:1px solid var(--line);
+                background:var(--soft);display:flex;justify-content:flex-end;gap:8px;}
+
+  /* ===== Steps (multi-step flow indicator) ===== */
+  .steps{display:flex;gap:0;margin-bottom:22px;background:var(--surface);
+         border:1px solid var(--line);border-radius:10px;overflow:hidden;}
+  .step-item{flex:1;padding:12px 14px;display:flex;align-items:center;gap:10px;
+             border-right:1px solid var(--line);font-size:12.5px;color:var(--muted);}
+  .step-item:last-child{border-right:0;}
+  .step-item .num{width:24px;height:24px;border-radius:50%;background:var(--soft);
+                  color:var(--muted);display:flex;align-items:center;justify-content:center;
+                  font-weight:700;font-size:11.5px;flex-shrink:0;}
+  .step-item.done{color:var(--ok);background:var(--ok-soft);}
+  .step-item.done .num{background:var(--ok);color:#fff;}
+  .step-item.current{color:var(--primary);background:var(--info-soft);font-weight:600;}
+  .step-item.current .num{background:var(--primary);color:#fff;}
+
+  /* ===== Search + Filter bar ===== */
+  .filter-bar{display:flex;gap:10px;align-items:center;margin-bottom:14px;
+              background:var(--surface);border:1px solid var(--line);
+              border-radius:10px;padding:10px 12px;}
+  .filter-bar input[type="search"],.filter-bar input[type="text"],
+  .filter-bar select,.filter-bar input[type="date"]{
+    padding:6px 10px;border:1px solid var(--line);border-radius:6px;
+    font-size:12.5px;font-family:inherit;color:var(--ink);background:var(--surface);}
+  .filter-bar input[type="search"]{flex:1;min-width:160px;}
+  .filter-bar label{font-size:11.5px;color:var(--muted);font-weight:600;
+                    text-transform:uppercase;letter-spacing:.4px;}
+
+  /* ===== Empty state ===== */
+  .empty{padding:40px 20px;text-align:center;color:var(--muted);font-size:13.5px;}
+  .empty .icon{font-size:36px;display:block;margin-bottom:10px;opacity:.4;}
+
+  /* ===== Help text ===== */
+  .help{font-size:11.5px;color:var(--muted);margin-top:4px;}
+  .required{color:var(--danger);}
+
+  /* ===== Attachment list ===== */
+  .attach-list{display:flex;flex-direction:column;gap:6px;}
+  .attach-item{display:flex;align-items:center;gap:10px;padding:8px 12px;
+               background:var(--soft);border-radius:6px;font-size:13px;}
+  .attach-item .name{flex:1;color:var(--ink);}
+  .attach-item .meta{color:var(--muted);font-size:11.5px;}
+  .attach-item .rm{background:transparent;border:0;color:var(--danger);
+                   cursor:pointer;font-size:14px;}
+
+  /* ===== Tags (category, role chips) ===== */
+  .tag-row{display:flex;flex-wrap:wrap;gap:6px;}
+
+  /* ===== Module map ===== */
+  .map-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px;}
+  .map-node{background:var(--surface);border:2px solid var(--line);
+            border-radius:10px;padding:14px;cursor:pointer;transition:all .15s;}
+  .map-node:hover{border-color:var(--accent);transform:translateY(-2px);
+                  box-shadow:0 6px 18px rgba(0,0,0,.06);}
+  .map-node h4{color:var(--primary);font-size:13.5px;margin-bottom:4px;}
+  .map-node p{color:var(--muted);font-size:11.5px;line-height:1.4;}
+  .map-node.group-1{border-top:3px solid var(--accent);}
+  .map-node.group-2{border-top:3px solid var(--link);}
+  .map-node.group-3{border-top:3px solid var(--warn);}
+  .map-node.group-4{border-top:3px solid var(--primary);}
+
+  /* ===== Auth pages (centered) ===== */
+  .auth-shell{min-height:100vh;display:flex;align-items:center;justify-content:center;
+              background:linear-gradient(135deg,var(--primary),var(--accent));padding:20px;}
+  .auth-card{background:var(--surface);width:420px;max-width:100%;border-radius:14px;
+             padding:32px;box-shadow:0 20px 60px rgba(0,0,0,.2);}
+  .auth-card h1{color:var(--primary);font-size:22px;margin-bottom:6px;text-align:center;}
+  .auth-card .sub{color:var(--muted);font-size:13px;text-align:center;margin-bottom:24px;}
+  .auth-card .full-btn{width:100%;padding:12px;font-size:14px;margin-top:8px;}
+
+  /* ===== Notification list ===== */
+  .notif-item{display:flex;gap:12px;padding:14px;border-bottom:1px solid var(--line);
+              cursor:pointer;}
+  .notif-item:hover{background:var(--soft);}
+  .notif-item.unread{background:var(--info-soft);}
+  .notif-item .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);
+                   margin-top:6px;flex-shrink:0;}
+  .notif-item.read .dot{background:transparent;}
+  .notif-item .body{flex:1;}
+  .notif-item .body .title{font-weight:600;color:var(--ink);font-size:13.5px;}
+  .notif-item .body .desc{color:var(--muted);font-size:12.5px;margin-top:2px;}
+  .notif-item .time{color:var(--muted);font-size:11.5px;flex-shrink:0;}
+
+  /* ===== Diff display (audit log) ===== */
+  .diff{background:var(--soft);border-radius:6px;padding:10px;font-family:Consolas,monospace;
+        font-size:12px;line-height:1.6;}
+  .diff .del{background:var(--danger-soft);color:var(--danger);
+             padding:1px 6px;border-radius:3px;text-decoration:line-through;}
+  .diff .add{background:var(--ok-soft);color:var(--ok);padding:1px 6px;border-radius:3px;}
+
+  /* ===== Two-column layout helper ===== */
+  .two-col{display:grid;grid-template-columns:2fr 1fr;gap:18px;}
+  @media(max-width:900px){.two-col{grid-template-columns:1fr;}.cards{grid-template-columns:repeat(2,1fr);}}
+
+  /* ===== Side nav collapsible groups ===== */
+  .nav-section{display:flex;align-items:center;}
+  .nav-section .toggle{margin-left:auto;font-size:9px;color:var(--muted);}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">P2P · BVYDS <small>prototype Phase 1</small></div>
+  <div class="spacer"></div>
+  <div class="user-chip">
+    Đăng nhập:
+    <select id="role-switcher" onchange="switchRole(this.value)">
+      <option value="ktt">Kế toán trưởng (KTT)</option>
+      <option value="gd">Giám đốc (GĐ)</option>
+      <option value="ktp">Kế toán thanh toán</option>
+      <option value="tk">Trưởng khoa</option>
+      <option value="cfo">CFO (read-only)</option>
+    </select>
+  </div>
+</div>
+
+<div class="shell">
+
+  <aside class="side">
+    <div class="nav-section">Overview</div>
+    <div class="nav-item" onclick="go('module-map')">🗺️ Module Map</div>
+    <div class="nav-item active" onclick="go('dashboard')">📊 Dashboard (KTT)</div>
+    <div class="nav-item" onclick="go('dashboard-gd')">　 Dashboard GĐ</div>
+    <div class="nav-item" onclick="go('dashboard-initiator')">　 Dashboard Initiator</div>
+    <div class="nav-item" onclick="go('dashboard-cfo')">　 Dashboard CFO</div>
+
+    <div class="nav-section">Procurement (P2P)</div>
+    <div class="nav-item" onclick="go('pr-list')">📝 PR — List <span class="count">4</span></div>
+    <div class="nav-item" onclick="go('pr-create')">　 PR — Tạo mới</div>
+    <div class="nav-item" onclick="go('pr-detail')">　 PR — Detail</div>
+    <div class="nav-item" onclick="go('po-list')">📦 PO — List</div>
+    <div class="nav-item" onclick="go('po-detail')">　 PO — Detail</div>
+    <div class="nav-item" onclick="go('gr-list')">📥 GR — Pending</div>
+    <div class="nav-item" onclick="go('gr-create')">　 GR — Tạo (vật lý)</div>
+    <div class="nav-item" onclick="go('service-confirm')">　 Service Confirmation</div>
+
+    <div class="nav-section">Invoice &amp; Payment</div>
+    <div class="nav-item" onclick="go('invoice-list')">🧾 Invoice — List</div>
+    <div class="nav-item" onclick="go('invoice-create')">　 Invoice — Tạo mới</div>
+    <div class="nav-item" onclick="go('invoice-detail')">　 Invoice — Detail + 3-way</div>
+    <div class="nav-item" onclick="go('pay-req-list')">💳 Payment Request</div>
+    <div class="nav-item" onclick="go('pay-req-create')">　 PR-pay — Tạo</div>
+    <div class="nav-item" onclick="go('payment-list')">💸 Payment Queue <span class="count">2</span></div>
+    <div class="nav-item" onclick="go('payment-exec')">　 Payment Execution</div>
+    <div class="nav-item" onclick="go('advance-list')">💼 Tạm ứng NCC</div>
+    <div class="nav-item" onclick="go('advance-create')">　 Tạm ứng — Tạo</div>
+
+    <div class="nav-section">Master Data</div>
+    <div class="nav-item" onclick="go('vendor')">🏢 Vendor Master</div>
+    <div class="nav-item" onclick="go('vendor-create')">　 Vendor — Tạo (maker)</div>
+    <div class="nav-item" onclick="go('vendor-stk-change')">　 STK Change Warning</div>
+    <div class="nav-item" onclick="go('cash-fund')">💰 Cash Fund</div>
+
+    <div class="nav-section">Anti-Fraud (CFO)</div>
+    <div class="nav-item" onclick="go('duplicates')">🚨 Possible Duplicates</div>
+    <div class="nav-item" onclick="go('override-log')">📋 Exception Override Log</div>
+    <div class="nav-item" onclick="go('audit-log')">🔍 Audit Log Viewer</div>
+
+    <div class="nav-section">Reports &amp; Export</div>
+    <div class="nav-item" onclick="go('reports')">📈 Reports — Hub</div>
+    <div class="nav-item" onclick="go('rpt-ap-aging')">　 AP Aging</div>
+    <div class="nav-item" onclick="go('rpt-spend')">　 Spend Analysis</div>
+    <div class="nav-item" onclick="go('rpt-advances')">　 Outstanding Advances</div>
+    <div class="nav-item" onclick="go('misa-export')">📤 MISA Export</div>
+
+    <div class="nav-section">System</div>
+    <div class="nav-item" onclick="go('notifications')">🔔 Notifications <span class="count">3</span></div>
+    <div class="nav-item" onclick="go('profile')">👤 Profile + 2FA</div>
+    <div class="nav-item" onclick="go('auth-login')">🔐 Login (preview)</div>
+  </aside>
+
+  <main class="main">
+
+    <!-- ============ MODULE MAP ============ -->
+    <section class="page" id="page-module-map">
+      <div class="page-header">
+        <h1>Module Map — Phase 1</h1>
+        <div class="subtitle">15 modules · click vào node để xem chi tiết</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Procurement-to-Pay (P2P) Flow</h2></div>
+        <div class="map-grid">
+          <div class="map-node group-1" onclick="go('pr-create')">
+            <h4>1. PR — Đề nghị mua</h4>
+            <p>Initiator → Trưởng khoa → KTT → GĐ (single chain, no threshold)</p>
+          </div>
+          <div class="map-node group-1" onclick="go('po-detail')">
+            <h4>2. PO — Đơn mua</h4>
+            <p>Auto sinh sau PR duyệt cuối, gửi NCC qua email PDF</p>
+          </div>
+          <div class="map-node group-1" onclick="go('gr-create')">
+            <h4>3. GR / Nghiệm thu</h4>
+            <p>Events only (không track balances). Service Confirmation cho dịch vụ.</p>
+          </div>
+          <div class="map-node group-2" onclick="go('invoice-create')">
+            <h4>4. Invoice Intake</h4>
+            <p>3-layer anti-duplicate: DB constraint + App validate + Background detector</p>
+          </div>
+          <div class="map-node group-2" onclick="go('invoice-detail')">
+            <h4>5. 3-Way Match</h4>
+            <p>PO ↔ GR ↔ Invoice (strict qty/price, ±2% amount, VAT exact)</p>
+          </div>
+          <div class="map-node group-2" onclick="go('pay-req-create')">
+            <h4>6. Payment Request</h4>
+            <p>Link invoice(s), chọn VCB/Eximbank/cash, partial allowed</p>
+          </div>
+          <div class="map-node group-2" onclick="go('payment-exec')">
+            <h4>7. Payment Execution</h4>
+            <p>OFF-system: QR STK → bank app → mark paid + screenshot</p>
+          </div>
+          <div class="map-node group-2" onclick="go('advance-create')">
+            <h4>8. Vendor Advance (Tạm ứng NCC)</h4>
+            <p>Chi trước invoice (TK 331), reconcile sau, alert nếu &gt;30d không có invoice. KHÔNG phải "đặt cọc" (TK 244).</p>
+          </div>
+          <div class="map-node group-3" onclick="go('vendor-create')">
+            <h4>9. Vendor Master</h4>
+            <p>Maker (KTT) / Checker (GĐ); STK change → 30d hold + 2-eyes release</p>
+          </div>
+          <div class="map-node group-3" onclick="go('cash-fund')">
+            <h4>10. Cash Fund (Quỹ TM AP)</h4>
+            <p>≤ 5tr/giao dịch, thủ quỹ riêng, daily count</p>
+          </div>
+          <div class="map-node group-4" onclick="go('audit-log')">
+            <h4>11. Audit Log</h4>
+            <p>Append-only, 10 năm retention (Luật Kế toán Đ.41)</p>
+          </div>
+          <div class="map-node group-4" onclick="go('reports')">
+            <h4>12. Reports (6)</h4>
+            <p>AP Aging, Spend, Override, Vendor Changes, Duplicates, Outstanding Advances</p>
+          </div>
+          <div class="map-node group-4" onclick="go('misa-export')">
+            <h4>13. MISA Export</h4>
+            <p>Weekly CSV → KTT import via "Nhập từ Excel" của MISA SME</p>
+          </div>
+          <div class="map-node group-4" onclick="go('notifications')">
+            <h4>14. Notification</h4>
+            <p>In-app + Email (Resend từ domain riêng). Zalo OA Phase 2.</p>
+          </div>
+          <div class="map-node group-4" onclick="go('auth-login')">
+            <h4>15. Auth + 2FA</h4>
+            <p>2FA TOTP bắt buộc cho KTT/GĐ/KT thanh toán/Vendor admin</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Anti-Fraud Pillars (3 pillars + STK control)</h2></div>
+        <div class="map-grid">
+          <div class="map-node group-3">
+            <h4>Pillar 1: Maker/Checker + SoD</h4>
+            <p>Tạo PR ≠ duyệt PR · Đề nghị TT ≠ duyệt TT ≠ chi · Thủ quỹ ≠ KT thanh toán · Vendor maker ≠ checker</p>
+          </div>
+          <div class="map-node group-3">
+            <h4>Pillar 2: 3-Way Match Strict</h4>
+            <p>Tolerance 0% qty/price; ±2% hoặc ±50k amount; VAT exact; nhận thừa BLOCK; service cần nghiệm thu</p>
+          </div>
+          <div class="map-node group-3">
+            <h4>Pillar 3: Anti-Duplicate (3-layer)</h4>
+            <p>DB unique constraint + App UI warning + Background detector cron 5'</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ DASHBOARD GĐ ============ -->
+    <section class="page" id="page-dashboard-gd">
+      <div class="page-header">
+        <h1>Dashboard — Giám đốc</h1>
+        <div class="subtitle">Visibility cấp cao · approval cuối chain + critical alerts</div>
+      </div>
+
+      <div class="alert alert-danger">
+        <div class="icon">🚨</div>
+        <div>
+          <b>3 critical alerts hôm nay</b>
+          1 STK change (NCC VTYT Tân Phú), 1 override &gt;5tr cần co-sign, 1 PR split risk nghi vấn.
+        </div>
+      </div>
+
+      <div class="cards">
+        <div class="card warn">
+          <div class="lbl">Chờ GĐ duyệt</div>
+          <div class="val">4</div>
+          <div class="sub">2 PR + 2 Payment</div>
+        </div>
+        <div class="card danger">
+          <div class="lbl">Co-sign overpay</div>
+          <div class="val">1</div>
+          <div class="sub">khẩn cấp</div>
+        </div>
+        <div class="card info">
+          <div class="lbl">Spend tháng này</div>
+          <div class="val">142M</div>
+          <div class="sub">+12% so với T4</div>
+        </div>
+        <div class="card ok">
+          <div class="lbl">PR/Payment lead time</div>
+          <div class="val">1.8d</div>
+          <div class="sub">trung bình PR→chi</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Chờ GĐ duyệt (batch view)</h2>
+          <div class="actions">
+            <button class="btn ghost sm">Filter</button>
+            <button class="btn sm" onclick="openModal('m-approve-batch')">Duyệt batch</button>
+          </div>
+        </div>
+        <table class="data">
+          <tr><th><input type="checkbox"></th><th>Mã</th><th>NCC / Initiator</th><th class="num">Số tiền</th><th>Cấp dưới đã duyệt</th><th></th></tr>
+          <tr><td><input type="checkbox"></td><td><b>PR-2026-0142</b></td><td>BS. Hùng — Khoa XN</td><td class="num">12,400,000đ</td><td>Trưởng khoa ✓ KTT ✓</td><td><button class="btn sm">Xem</button></td></tr>
+          <tr><td><input type="checkbox"></td><td><b>PR-2026-0138</b></td><td>NCC Tân Phú — BS. Long</td><td class="num">28,500,000đ</td><td>Trưởng khoa ✓ KTT ✓</td><td><button class="btn sm">Xem</button></td></tr>
+          <tr><td><input type="checkbox"></td><td><b>PAY-2026-0088</b></td><td>NCC VPP Sài Gòn</td><td class="num">2,100,000đ</td><td>KTT ✓</td><td><button class="btn sm">Xem</button></td></tr>
+          <tr><td><input type="checkbox"></td><td><b>PAY-2026-0085</b></td><td>NCC Bình Minh</td><td class="num">15,800,000đ</td><td>KTT ✓ (override mismatch ghi note)</td><td><button class="btn sm">Xem</button></td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Critical alerts (live)</h2></div>
+        <table class="data">
+          <tr><th>Thời điểm</th><th>Loại</th><th>Mô tả</th><th></th></tr>
+          <tr><td>09:14</td><td><span class="badge badge-danger">STK change</span></td><td>NCC VTYT Tân Phú: STK đổi từ 0987.. → 0123..</td><td><button class="btn ghost sm" onclick="go('vendor-stk-change')">Review</button></td></tr>
+          <tr><td>08:42</td><td><span class="badge badge-warn">Override &gt;5tr</span></td><td>KTT override mismatch PO-2026-0098 (180k), cần co-sign GĐ</td><td><button class="btn ghost sm" onclick="openModal('m-cosign-override')">Co-sign</button></td></tr>
+          <tr><td>07:30</td><td><span class="badge badge-warn">Split risk</span></td><td>BS. Nam + ĐD Lan tạo 2 PR cùng NCC trong 2 ngày (17.9M)</td><td><button class="btn ghost sm">Review</button></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ DASHBOARD INITIATOR ============ -->
+    <section class="page" id="page-dashboard-initiator">
+      <div class="page-header">
+        <h1>PR của tôi — BS. Hùng</h1>
+        <div class="subtitle">Trưởng khoa Xét nghiệm · 4 PR active</div>
+      </div>
+
+      <div style="margin-bottom:18px">
+        <button class="btn primary" onclick="go('pr-create')">+ Tạo PR mới</button>
+      </div>
+
+      <div class="cards">
+        <div class="card info"><div class="lbl">Chờ duyệt</div><div class="val">2</div></div>
+        <div class="card ok"><div class="lbl">Đã duyệt → PO</div><div class="val">1</div></div>
+        <div class="card warn"><div class="lbl">Bị từ chối / yêu cầu bổ sung</div><div class="val">1</div></div>
+        <div class="card ok"><div class="lbl">Hoàn thành (đã chi) tháng</div><div class="val">8</div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>PR của tôi</h2></div>
+        <table class="data">
+          <tr><th>Mã</th><th>Ngày tạo</th><th>NCC dự kiến</th><th class="num">Số tiền</th><th>Cấp duyệt hiện tại</th></tr>
+          <tr><td><b>PR-2026-0142</b></td><td>24/05</td><td>NCC Bình Minh</td><td class="num">12,400,000đ</td><td><span class="badge badge-warn">KTT (1/2 cấp còn lại)</span></td></tr>
+          <tr><td><b>PR-2026-0136</b></td><td>20/05</td><td>NCC Bình Minh</td><td class="num">5,200,000đ</td><td><span class="badge badge-warn">Trưởng khoa</span></td></tr>
+          <tr><td><b>PR-2026-0130</b></td><td>15/05</td><td>NCC Tân Phú</td><td class="num">3,800,000đ</td><td><span class="badge badge-ok">Đã duyệt → PO-0125</span></td></tr>
+          <tr><td><b>PR-2026-0128</b></td><td>14/05</td><td>NCC Bình Minh</td><td class="num">9,100,000đ</td><td><span class="badge badge-danger">KTT yêu cầu bổ sung báo giá</span></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ DASHBOARD CFO ============ -->
+    <section class="page" id="page-dashboard-cfo">
+      <div class="page-header">
+        <h1>Dashboard — CFO (Read-only audit)</h1>
+        <div class="subtitle">Anti-fraud monitoring · audit trail · monthly review</div>
+      </div>
+
+      <div class="cards">
+        <div class="card danger">
+          <div class="lbl">Duplicate flags (7d)</div>
+          <div class="val">5</div>
+          <div class="sub">2 file hash + 3 Levenshtein</div>
+        </div>
+        <div class="card warn">
+          <div class="lbl">STK changes (30d)</div>
+          <div class="val">3</div>
+          <div class="sub">1 holding 2-eyes</div>
+        </div>
+        <div class="card warn">
+          <div class="lbl">Overrides (30d)</div>
+          <div class="val">4</div>
+          <div class="sub">1 cần co-sign GĐ</div>
+        </div>
+        <div class="card info">
+          <div class="lbl">Outstanding advances</div>
+          <div class="val">22M</div>
+          <div class="sub">3 advances, 1 &gt;30d</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <div class="panel">
+            <div class="panel-header"><h2>Spend by category (tháng này)</h2></div>
+            <table class="data">
+              <tr><th>Category</th><th class="num">Số tiền</th><th class="num">% tổng</th></tr>
+              <tr><td><span class="badge badge-info">VTYT tiêu hao</span></td><td class="num">62,400,000đ</td><td class="num">44%</td></tr>
+              <tr><td><span class="badge badge-info">Hoá chất XN</span></td><td class="num">48,200,000đ</td><td class="num">34%</td></tr>
+              <tr><td><span class="badge badge-warn">Dịch vụ</span></td><td class="num">22,800,000đ</td><td class="num">16%</td></tr>
+              <tr><td><span class="badge badge-muted">VPP</span></td><td class="num">8,600,000đ</td><td class="num">6%</td></tr>
+            </table>
+          </div>
+        </div>
+        <div>
+          <div class="panel">
+            <div class="panel-header"><h2>Top 5 NCC (spend YTD)</h2></div>
+            <table class="data">
+              <tr><th>NCC</th><th class="num">Spend</th></tr>
+              <tr><td>NCC Tân Phú</td><td class="num">385M</td></tr>
+              <tr><td>NCC Bình Minh</td><td class="num">298M</td></tr>
+              <tr><td>NCC Vệ sinh ABC</td><td class="num">120M</td></tr>
+              <tr><td>NCC VPP Sài Gòn</td><td class="num">42M</td></tr>
+              <tr><td>NCC IT Outsource</td><td class="num">35M</td></tr>
+            </table>
+            <div class="help" style="margin-top:10px">⚠ NCC Tân Phú chiếm 32% spend — kickback risk threshold (CFO review)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ AUTH: LOGIN ============ -->
+    <section class="page" id="page-auth-login">
+      <div class="page-header">
+        <h1>🔐 Login (preview — thường full-screen, không có shell)</h1>
+        <div class="subtitle">Email + password. 2FA bước tiếp theo cho roles sensitive.</div>
+      </div>
+      <div class="panel" style="max-width:440px;margin:0 auto;">
+        <div class="form-row">
+          <div class="form-field">
+            <label>Email</label>
+            <input type="email" placeholder="ten@bvyduocsg.vn">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Mật khẩu</label>
+            <input type="password" placeholder="••••••••">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field" style="display:flex;justify-content:space-between;align-items:center">
+            <label style="display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-weight:normal;color:var(--ink)">
+              <input type="checkbox"> Ghi nhớ 30 ngày
+            </label>
+            <a href="#">Quên mật khẩu?</a>
+          </div>
+        </div>
+        <button class="btn primary" style="width:100%;padding:11px" onclick="go('auth-2fa')">Đăng nhập</button>
+        <div class="help" style="text-align:center;margin-top:12px">
+          Roles có 2FA (KTT/GĐ/KT TT/Vendor admin) sẽ thấy bước nhập TOTP tiếp theo.
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ AUTH: 2FA CHALLENGE ============ -->
+    <section class="page" id="page-auth-2fa">
+      <div class="page-header">
+        <h1>🔐 2FA Challenge</h1>
+        <div class="subtitle">Nhập mã 6 số từ app Authenticator</div>
+      </div>
+      <div class="panel" style="max-width:440px;margin:0 auto;">
+        <div class="form-row">
+          <div class="form-field">
+            <label>Mã TOTP (6 số)</label>
+            <input type="text" inputmode="numeric" maxlength="6" placeholder="123456" style="font-size:22px;letter-spacing:8px;text-align:center;font-variant-numeric:tabular-nums">
+          </div>
+        </div>
+        <button class="btn primary" style="width:100%;padding:11px" onclick="go('dashboard')">Xác nhận</button>
+        <div class="help" style="text-align:center;margin-top:12px">
+          Mất app Authenticator? <a href="#">Dùng mã backup</a> (mỗi mã dùng 1 lần)
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ DASHBOARD (KTT default landing) ============ -->
+    <section class="page active" id="page-dashboard">
+      <div class="page-header">
+        <h1>Dashboard — Kế toán trưởng</h1>
+        <div class="subtitle">Tổng quan duyệt &amp; chi · cập nhật real-time</div>
+      </div>
+
+      <div class="alert alert-danger">
+        <div class="icon">🚨</div>
+        <div>
+          <b>Critical alert</b>
+          NCC "Công ty TNHH VTYT Tân Phú" vừa được sửa STK lúc 09:14 hôm nay bởi user
+          <code>kt-thuy@bvyduocsg.vn</code>. Payment liên quan đang được giữ 30 ngày
+          chờ co-sign 2-eyes. <a href="#">Xem chi tiết →</a>
+        </div>
+      </div>
+
+      <div class="cards">
+        <div class="card warn">
+          <div class="lbl">Chờ KTT duyệt</div>
+          <div class="val">7</div>
+          <div class="sub">3 PR + 4 Payment</div>
+        </div>
+        <div class="card danger">
+          <div class="lbl">Exception cần override</div>
+          <div class="val">2</div>
+          <div class="sub">3-way mismatch</div>
+        </div>
+        <div class="card info">
+          <div class="lbl">Vendor changes 7d</div>
+          <div class="val">5</div>
+          <div class="sub">1 STK change</div>
+        </div>
+        <div class="card ok">
+          <div class="lbl">Đã chi tháng này</div>
+          <div class="val">142M</div>
+          <div class="sub">28 payments</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Chờ KTT duyệt</h2>
+          <div class="actions">
+            <button class="btn ghost sm">Filter</button>
+            <button class="btn sm">Duyệt batch</button>
+          </div>
+        </div>
+        <table class="data">
+          <tr>
+            <th>Mã</th><th>Loại</th><th>Initiator / NCC</th>
+            <th>Category</th><th class="num">Số tiền</th><th>Trạng thái duyệt</th><th></th>
+          </tr>
+          <tr>
+            <td><b>PR-2026-0142</b></td><td>PR</td>
+            <td>BS. Hùng (Khoa Xét nghiệm)</td>
+            <td><span class="badge badge-info">Hoá chất XN</span></td>
+            <td class="num">12,400,000đ</td>
+            <td>
+              <div class="flow">
+                <span class="step done">✓ Initiator</span>
+                <span class="arrow">›</span>
+                <span class="step done">✓ Trưởng khoa</span>
+                <span class="arrow">›</span>
+                <span class="step current">KTT</span>
+                <span class="arrow">›</span>
+                <span class="step">GĐ</span>
+              </div>
+            </td>
+            <td><button class="btn sm">Xem</button></td>
+          </tr>
+          <tr>
+            <td><b>PAY-2026-0089</b></td><td>Payment</td>
+            <td>NCC VTYT Tân Phú</td>
+            <td><span class="badge badge-info">VTYT tiêu hao</span></td>
+            <td class="num">8,750,000đ</td>
+            <td>
+              <div class="flow">
+                <span class="step done">✓ Kế toán TT</span>
+                <span class="arrow">›</span>
+                <span class="step current">KTT</span>
+                <span class="arrow">›</span>
+                <span class="step">GĐ</span>
+              </div>
+            </td>
+            <td><button class="btn sm">Xem</button></td>
+          </tr>
+          <tr>
+            <td><b>PR-2026-0141</b></td><td>PR</td>
+            <td>Hành chính (CV Mai)</td>
+            <td><span class="badge badge-muted">VPP</span></td>
+            <td class="num">2,100,000đ</td>
+            <td>
+              <div class="flow">
+                <span class="step done">✓ Initiator</span>
+                <span class="arrow">›</span>
+                <span class="step done">✓ Trưởng khoa</span>
+                <span class="arrow">›</span>
+                <span class="step current">KTT</span>
+                <span class="arrow">›</span>
+                <span class="step">GĐ</span>
+              </div>
+            </td>
+            <td><button class="btn sm">Xem</button></td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Exception cần override (3-way match mismatch)</h2>
+        </div>
+        <table class="data">
+          <tr><th>PO</th><th>NCC</th><th>Mismatch</th><th class="num">Chênh lệch</th><th></th></tr>
+          <tr>
+            <td><b>PO-2026-0098</b></td><td>NCC Hoá chất Bình Minh</td>
+            <td><span class="badge badge-danger">Đơn giá lệch</span></td>
+            <td class="num">+180,000đ (2.1%)</td>
+            <td><button class="btn danger sm">Override</button></td>
+          </tr>
+          <tr>
+            <td><b>PO-2026-0095</b></td><td>NCC Dịch vụ Vệ sinh ABC</td>
+            <td><span class="badge badge-warn">Thiếu nghiệm thu</span></td>
+            <td class="num">—</td>
+            <td><button class="btn ghost sm">Yêu cầu nghiệm thu</button></td>
+          </tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ PR LIST ============ -->
+    <section class="page" id="page-pr-list">
+      <div class="page-header">
+        <h1>Đề nghị mua hàng (PR)</h1>
+        <div class="subtitle">Tất cả PR — filter theo trạng thái, khoa, category</div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Active PRs</h2>
+          <div class="actions">
+            <button class="btn primary sm">+ Tạo PR mới</button>
+          </div>
+        </div>
+        <table class="data">
+          <tr><th>Mã</th><th>Ngày tạo</th><th>Initiator</th><th>Category</th><th>NCC dự kiến</th><th class="num">Số tiền</th><th>Status</th></tr>
+          <tr><td><b>PR-2026-0142</b></td><td>24/05</td><td>BS. Hùng</td><td><span class="badge badge-info">Hoá chất XN</span></td><td>NCC Bình Minh</td><td class="num">12,400,000đ</td><td><span class="badge badge-warn">Chờ KTT</span></td></tr>
+          <tr><td><b>PR-2026-0141</b></td><td>24/05</td><td>CV Mai</td><td><span class="badge badge-muted">VPP</span></td><td>NCC Văn phòng Sài Gòn</td><td class="num">2,100,000đ</td><td><span class="badge badge-warn">Chờ KTT</span></td></tr>
+          <tr><td><b>PR-2026-0140</b></td><td>23/05</td><td>ĐD Lan</td><td><span class="badge badge-info">VTYT tiêu hao</span></td><td>NCC Tân Phú</td><td class="num">8,750,000đ</td><td><span class="badge badge-ok">Đã duyệt → PO</span></td></tr>
+          <tr><td><b>PR-2026-0139</b></td><td>22/05</td><td>BS. Nam</td><td><span class="badge badge-info">VTYT tiêu hao</span></td><td>NCC Tân Phú</td><td class="num">9,200,000đ</td><td><span class="badge badge-danger">⚠ Split risk</span></td></tr>
+        </table>
+        <div class="alert alert-warn" style="margin-top:14px">
+          <div class="icon">⚠️</div>
+          <div>
+            <b>Anti-split flag:</b> BS. Nam và ĐD Lan đã tạo 2 PR cho cùng NCC Tân Phú trong 2 ngày (tổng 17.9M).
+            Kiểm tra xem có phải chia nhỏ để né duyệt không.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PR CREATE ============ -->
+    <section class="page" id="page-pr-create">
+      <div class="page-header">
+        <h1>Tạo PR mới</h1>
+        <div class="subtitle">Initiator: BS. Hùng · Khoa Xét nghiệm</div>
+      </div>
+
+      <div class="steps">
+        <div class="step-item current"><span class="num">1</span> Thông tin chung</div>
+        <div class="step-item"><span class="num">2</span> Items</div>
+        <div class="step-item"><span class="num">3</span> Báo giá &amp; attachments</div>
+        <div class="step-item"><span class="num">4</span> Submit</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>1. Thông tin chung</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Tiêu đề PR <span class="required">*</span></label>
+            <input type="text" placeholder="VD: Mua test sinh hoá + pipette tip cho tháng 6">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Category <span class="required">*</span></label>
+            <select>
+              <option>VTYT tiêu hao</option>
+              <option selected>Hoá chất / sinh phẩm XN</option>
+              <option>Văn phòng phẩm</option>
+              <option>Dịch vụ outsource</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Khoa / Phòng ban <span class="required">*</span></label>
+            <select>
+              <option selected>Khoa Xét nghiệm</option>
+              <option>Khoa Khám bệnh</option>
+              <option>Khoa Cận lâm sàng</option>
+              <option>Hành chính</option>
+              <option>Kỹ thuật</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>NCC dự kiến <span class="required">*</span></label>
+            <select>
+              <option>-- Chọn NCC --</option>
+              <option selected>NCC Hoá chất Bình Minh</option>
+              <option>NCC VTYT Tân Phú</option>
+              <option>+ Yêu cầu thêm NCC mới (KTT review)</option>
+            </select>
+            <div class="help">NCC mới cần KTT maker + GĐ checker trước khi dùng</div>
+          </div>
+          <div class="form-field">
+            <label>Ngày cần hàng</label>
+            <input type="date" value="2026-06-05">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Mức độ ưu tiên</label>
+            <select>
+              <option>Bình thường</option>
+              <option>Khẩn cấp (cần lý do)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>2. Items</h2>
+          <div class="actions"><button class="btn ghost sm">+ Thêm item</button></div>
+        </div>
+        <table class="data">
+          <tr><th>Mô tả</th><th class="num">SL</th><th>Đơn vị</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th><th></th></tr>
+          <tr>
+            <td><input type="text" value="Test sinh hoá kit 100T" style="width:100%;border:0;background:transparent"></td>
+            <td class="num"><input type="number" value="4" style="width:60px;text-align:right"></td>
+            <td><input type="text" value="hộp" style="width:60px"></td>
+            <td class="num"><input type="number" value="2800000" style="width:110px;text-align:right"></td>
+            <td class="num"><b>11,200,000đ</b></td>
+            <td><button class="btn ghost sm">✗</button></td>
+          </tr>
+          <tr>
+            <td><input type="text" value="Pipette tip 200µL hộp 1000" style="width:100%;border:0;background:transparent"></td>
+            <td class="num"><input type="number" value="3" style="width:60px;text-align:right"></td>
+            <td><input type="text" value="hộp" style="width:60px"></td>
+            <td class="num"><input type="number" value="400000" style="width:110px;text-align:right"></td>
+            <td class="num"><b>1,200,000đ</b></td>
+            <td><button class="btn ghost sm">✗</button></td>
+          </tr>
+          <tr><td colspan="4" style="text-align:right;font-weight:600">Tổng cộng (chưa VAT)</td><td class="num"><b>12,400,000đ</b></td><td></td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>3. Báo giá &amp; attachments</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Báo giá NCC (BẮT BUỘC nếu &gt; 5tr) <span class="required">*</span></label>
+            <input type="file" accept=".pdf,.jpg,.png" multiple>
+            <div class="help">Chấp nhận PDF / ảnh. Có thể upload nhiều file (báo giá so sánh).</div>
+          </div>
+        </div>
+        <div class="attach-list">
+          <div class="attach-item">
+            <span>📎</span><span class="name">Báo giá NCC Bình Minh (22/05/2026).pdf</span><span class="meta">348 KB</span><button class="rm">×</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>4. Submit</h2></div>
+        <div class="alert alert-info">
+          <div class="icon">ℹ️</div>
+          <div>
+            <b>Chuỗi duyệt sẽ chạy:</b>
+            BS. Hùng (bạn) → Trưởng khoa XN (BS. Tâm) → KTT (CV Thuý) → GĐ. PR sẽ tự động sinh PO sau khi duyệt cuối.
+          </div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="btn primary">✓ Submit cho duyệt</button>
+          <button class="btn ghost">Lưu nháp</button>
+          <button class="btn ghost">Huỷ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PR DETAIL ============ -->
+    <section class="page" id="page-pr-detail">
+      <div class="page-header">
+        <h1>PR-2026-0142</h1>
+        <div class="subtitle">Hoá chất XN · BS. Hùng · 24/05/2026 · 12,400,000đ</div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Approval flow</h2>
+        </div>
+        <div class="flow" style="font-size:13px;gap:10px">
+          <span class="step done">✓ Initiator (BS. Hùng)<br><small>24/05 08:15</small></span>
+          <span class="arrow">›</span>
+          <span class="step done">✓ Trưởng khoa (BS. Tâm)<br><small>24/05 09:42</small></span>
+          <span class="arrow">›</span>
+          <span class="step current">KTT (chờ)</span>
+          <span class="arrow">›</span>
+          <span class="step">GĐ</span>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><h2>Items</h2></div>
+        <table class="data">
+          <tr><th>Item</th><th>NCC dự kiến</th><th class="num">SL</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr>
+          <tr><td>Test sinh hoá kit 100T</td><td>NCC Bình Minh</td><td class="num">4</td><td class="num">2,800,000đ</td><td class="num">11,200,000đ</td></tr>
+          <tr><td>Pipette tip 200µL hộp 1000</td><td>NCC Bình Minh</td><td class="num">3</td><td class="num">400,000đ</td><td class="num">1,200,000đ</td></tr>
+          <tr><td colspan="4" style="text-align:right;font-weight:600">Tổng cộng</td><td class="num"><b>12,400,000đ</b></td></tr>
+        </table>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><h2>Attachments</h2></div>
+        <p style="color:var(--muted)">📎 Báo giá NCC Bình Minh (signed 22/05).pdf · 348 KB</p>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn">✓ Duyệt</button>
+        <button class="btn danger">✗ Từ chối</button>
+        <button class="btn ghost">Yêu cầu bổ sung</button>
+      </div>
+    </section>
+
+    <!-- ============ PO LIST ============ -->
+    <section class="page" id="page-po-list">
+      <div class="page-header">
+        <h1>Purchase Orders (PO)</h1>
+        <div class="subtitle">Auto sinh sau PR duyệt cuối · gửi NCC qua email</div>
+      </div>
+      <div class="filter-bar">
+        <input type="search" placeholder="Tìm PO / NCC / mã PR...">
+        <label>Status:</label>
+        <select><option>Tất cả</option><option>Đã gửi NCC</option><option>Đang giao</option><option>Đã hoàn thành</option><option>Đã huỷ</option></select>
+        <label>NCC:</label>
+        <select><option>Tất cả</option><option>NCC Bình Minh</option><option>NCC Tân Phú</option></select>
+      </div>
+      <div class="panel">
+        <table class="data">
+          <tr><th>PO</th><th>Từ PR</th><th>NCC</th><th class="num">Số tiền</th><th>Status</th><th>Ngày gửi</th><th></th></tr>
+          <tr><td><b>PO-2026-0125</b></td><td>PR-2026-0130</td><td>NCC Tân Phú</td><td class="num">3,800,000đ</td><td><span class="badge badge-info">Đã gửi NCC</span></td><td>15/05</td><td><button class="btn sm" onclick="go('po-detail')">Xem</button></td></tr>
+          <tr><td><b>PO-2026-0120</b></td><td>PR-2026-0125</td><td>NCC Bình Minh</td><td class="num">9,400,000đ</td><td><span class="badge badge-warn">Đã giao một phần</span></td><td>10/05</td><td><button class="btn sm">Xem</button></td></tr>
+          <tr><td><b>PO-2026-0115</b></td><td>PR-2026-0118</td><td>NCC VPP Sài Gòn</td><td class="num">1,800,000đ</td><td><span class="badge badge-ok">Hoàn thành</span></td><td>05/05</td><td><button class="btn sm">Xem</button></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ PO DETAIL ============ -->
+    <section class="page" id="page-po-detail">
+      <div class="page-header">
+        <h1>PO-2026-0125</h1>
+        <div class="subtitle">Từ PR-2026-0130 · NCC Tân Phú · 3,800,000đ · 15/05/2026</div>
+      </div>
+
+      <div class="cards">
+        <div class="card info"><div class="lbl">Status</div><div class="val" style="font-size:16px">Đã gửi NCC</div></div>
+        <div class="card warn"><div class="lbl">Ngày giao dự kiến</div><div class="val" style="font-size:16px">28/05</div></div>
+        <div class="card ok"><div class="lbl">GR đã ghi</div><div class="val" style="font-size:16px">0 / 100</div></div>
+        <div class="card info"><div class="lbl">Invoice nhận</div><div class="val" style="font-size:16px">Chưa</div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Items đặt</h2>
+          <div class="actions">
+            <button class="btn ghost sm" onclick="openModal('m-send-po')">📧 Gửi lại NCC</button>
+            <button class="btn ghost sm">Tải PDF</button>
+            <button class="btn danger sm">Huỷ PO</button>
+          </div>
+        </div>
+        <table class="data">
+          <tr><th>Item</th><th class="num">SL đặt</th><th class="num">SL đã nhận</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr>
+          <tr><td>Găng tay y tế size M, hộp 100</td><td class="num">100</td><td class="num">0</td><td class="num">38,000đ</td><td class="num">3,800,000đ</td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Thao tác kế tiếp</h2></div>
+        <div style="display:flex;gap:10px">
+          <button class="btn" onclick="go('gr-create')">📥 Ghi nhận GR (nhập hàng)</button>
+          <button class="btn ghost" onclick="go('invoice-create')">🧾 Nhập Invoice NCC</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Lịch sử</h2></div>
+        <table class="data">
+          <tr><th>Thời điểm</th><th>Action</th><th>User</th></tr>
+          <tr><td>15/05 11:32</td><td>PO sinh tự động từ PR-2026-0130</td><td>system</td></tr>
+          <tr><td>15/05 11:33</td><td>Gửi email PO PDF cho sales@tanphu.vn</td><td>system</td></tr>
+          <tr><td>15/05 14:08</td><td>NCC xác nhận đã nhận PO (email reply)</td><td>system</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ GR PENDING LIST ============ -->
+    <section class="page" id="page-gr-list">
+      <div class="page-header">
+        <h1>GR Pending — Thủ kho</h1>
+        <div class="subtitle">PO đã gửi NCC, chờ ghi nhận nhận hàng / nghiệm thu</div>
+      </div>
+      <div class="filter-bar">
+        <input type="search" placeholder="Tìm PO / NCC...">
+        <label>Loại:</label>
+        <select><option>Tất cả</option><option>Vật chất (cần GR)</option><option>Dịch vụ (cần nghiệm thu)</option></select>
+      </div>
+      <div class="panel">
+        <table class="data">
+          <tr><th>PO</th><th>NCC</th><th>Item / Dịch vụ</th><th class="num">Đặt / Đã nhận</th><th>Ngày hẹn</th><th></th></tr>
+          <tr><td><b>PO-2026-0125</b></td><td>NCC Tân Phú</td><td>Găng tay y tế M</td><td class="num">100 / 0</td><td>28/05</td><td><button class="btn sm" onclick="go('gr-create')">Ghi GR</button></td></tr>
+          <tr><td><b>PO-2026-0120</b></td><td>NCC Bình Minh</td><td>Test sinh hoá kit</td><td class="num">4 / 2</td><td>20/05</td><td><button class="btn sm">Ghi GR tiếp</button></td></tr>
+          <tr><td><b>PO-2026-0118</b></td><td>NCC Vệ sinh ABC</td><td>Vệ sinh định kỳ T5</td><td class="num">N/A (dịch vụ)</td><td>31/05</td><td><button class="btn sm" onclick="go('service-confirm')">Nghiệm thu</button></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ GR CREATE (vật chất) ============ -->
+    <section class="page" id="page-gr-create">
+      <div class="page-header">
+        <h1>Ghi nhận GR — PO-2026-0125</h1>
+        <div class="subtitle">NCC Tân Phú · Găng tay y tế M · đặt 100 hộp</div>
+      </div>
+
+      <div class="alert alert-info">
+        <div class="icon">ℹ️</div>
+        <div>
+          <b>Events only:</b> Webapp ghi sự kiện nhận hàng để đóng PO loop &amp; 3-way match.
+          KHÔNG track số tồn kho — tồn kho clinical vẫn ở HIS.
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Thông tin nhận</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Ngày nhận <span class="required">*</span></label>
+            <input type="date" value="2026-05-24">
+          </div>
+          <div class="form-field">
+            <label>Người giao (NCC)</label>
+            <input type="text" placeholder="Tên người giao + SĐT">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Người nhận (thủ kho)</label>
+            <input type="text" value="Anh Tuấn — Thủ kho VTYT" readonly>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Items nhận</h2></div>
+        <table class="data">
+          <tr><th>Item</th><th class="num">Đặt</th><th class="num">Đã nhận trước</th><th class="num">Nhận lần này</th><th>Trạng thái</th></tr>
+          <tr>
+            <td>Găng tay y tế M, hộp 100</td>
+            <td class="num">100</td>
+            <td class="num">0</td>
+            <td class="num"><input type="number" value="100" max="100" style="width:80px;text-align:right"></td>
+            <td><span class="badge badge-ok">Đủ</span></td>
+          </tr>
+        </table>
+        <div class="help">⚠ Nhận thừa: BLOCK. Nhận thiếu: được phép (tạo partial GR, phần còn lại chờ tiếp).</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Bằng chứng (BẮT BUỘC)</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Biên bản giao nhận có chữ ký NCC <span class="required">*</span></label>
+            <input type="file" accept="image/*,.pdf">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Ảnh hàng thực tế (option, khuyến nghị)</label>
+            <input type="file" accept="image/*" multiple>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Ghi chú</label>
+            <textarea rows="2" placeholder="Vd: Hàng đủ, chất lượng OK..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px">
+        <button class="btn primary">✓ Xác nhận nhận đủ</button>
+        <button class="btn">Nhận một phần (partial)</button>
+        <button class="btn danger">Từ chối (trả NCC)</button>
+        <button class="btn ghost">Huỷ</button>
+      </div>
+    </section>
+
+    <!-- ============ SERVICE CONFIRMATION (nghiệm thu) ============ -->
+    <section class="page" id="page-service-confirm">
+      <div class="page-header">
+        <h1>Nghiệm thu Dịch vụ — PO-2026-0118</h1>
+        <div class="subtitle">NCC Dịch vụ Vệ sinh ABC · Vệ sinh định kỳ tháng 5/2026</div>
+      </div>
+
+      <div class="alert alert-warn">
+        <div class="icon">✍️</div>
+        <div>
+          <b>Service Confirmation thay GR cho dịch vụ.</b>
+          Người sử dụng dịch vụ ký nghiệm thu — KHÔNG để kế toán tự confirm (đây là maker/checker giữa người yêu cầu &amp; người trả tiền).
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Nội dung nghiệm thu</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Người nghiệm thu <span class="required">*</span></label>
+            <input type="text" value="CV Mai — Trưởng phòng Hành chính" readonly>
+            <div class="help">Tự động fill theo người yêu cầu PR (initiator) hoặc trưởng phòng phụ trách</div>
+          </div>
+          <div class="form-field">
+            <label>Ngày nghiệm thu</label>
+            <input type="date" value="2026-05-31">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Kết quả nghiệm thu <span class="required">*</span></label>
+            <select>
+              <option>Đạt — chất lượng OK, thực hiện đầy đủ</option>
+              <option>Đạt có vấn đề nhỏ (ghi note)</option>
+              <option>Không đạt — yêu cầu làm lại</option>
+              <option>Không đạt — từ chối thanh toán</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Ghi chú &amp; mô tả công việc đã thực hiện</label>
+            <textarea rows="3" placeholder="Vd: Vệ sinh toàn bộ 4 tầng phòng khám trong tháng 5, 22 ngày làm việc, đầy đủ theo hợp đồng..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Bằng chứng (option)</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Biên bản nghiệm thu có chữ ký (nếu có)</label>
+            <input type="file" accept="image/*,.pdf">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Ảnh / video kết quả công việc (option)</label>
+            <input type="file" accept="image/*,video/*" multiple>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px">
+        <button class="btn primary">✓ Nghiệm thu Đạt</button>
+        <button class="btn danger">✗ Không đạt</button>
+        <button class="btn ghost">Huỷ</button>
+      </div>
+    </section>
+
+    <!-- ============ INVOICE LIST ============ -->
+    <section class="page" id="page-invoice-list">
+      <div class="page-header">
+        <h1>Invoice NCC — List</h1>
+        <div class="subtitle">Hoá đơn NCC đã nhập · status 3-way match</div>
+      </div>
+      <div class="filter-bar">
+        <input type="search" placeholder="Tìm số HĐ / NCC / mã CQT...">
+        <label>Status:</label>
+        <select><option>Tất cả</option><option>Chờ 3-way match</option><option>Match OK</option><option>Mismatch — chờ override</option><option>Đã có PR-pay</option><option>Đã chi</option></select>
+        <label>Năm:</label>
+        <select><option>2026</option><option>2025</option></select>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Danh sách invoice</h2>
+          <div class="actions"><button class="btn primary sm" onclick="go('invoice-create')">+ Nhập invoice mới</button></div>
+        </div>
+        <table class="data">
+          <tr><th>Số HĐ</th><th>Mã CQT</th><th>NCC</th><th>Ngày HĐ</th><th class="num">Số tiền</th><th>3-way</th><th>Status</th></tr>
+          <tr><td><b>INV-VP-2026-051</b></td><td><code>K22TBA-...</code></td><td>NCC VPP Sài Gòn</td><td>22/05</td><td class="num">2,100,000đ</td><td><span class="badge badge-ok">Match</span></td><td><span class="badge badge-warn">Chờ chi</span></td></tr>
+          <tr><td><b>INV-TP-2026-128</b></td><td><code>K22TBA-...</code></td><td>NCC Tân Phú</td><td>20/05</td><td class="num">8,750,000đ</td><td><span class="badge badge-ok">Match</span></td><td><span class="badge badge-warn">Chờ chi (STK hold)</span></td></tr>
+          <tr><td><b>INV-BM-2026-099</b></td><td><code>K22TBA-...</code></td><td>NCC Bình Minh</td><td>18/05</td><td class="num">15,800,000đ</td><td><span class="badge badge-danger">Mismatch +180k</span></td><td><span class="badge badge-info">KTT đã override</span></td></tr>
+          <tr><td><b>INV-VS-2026-042</b></td><td><code>K22TBA-...</code></td><td>NCC Vệ sinh ABC</td><td>15/05</td><td class="num">4,500,000đ</td><td><span class="badge badge-warn">Chờ nghiệm thu</span></td><td><span class="badge badge-muted">Pending</span></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ INVOICE CREATE ============ -->
+    <section class="page" id="page-invoice-create">
+      <div class="page-header">
+        <h1>Nhập Invoice NCC</h1>
+        <div class="subtitle">Kế toán nhập HĐ vừa nhận từ NCC · 3-layer anti-duplicate check sẽ chạy tự động</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>1. Thông tin HĐ</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>NCC <span class="required">*</span></label>
+            <select><option>NCC Tân Phú</option><option>NCC Bình Minh</option><option>NCC VPP Sài Gòn</option></select>
+          </div>
+          <div class="form-field">
+            <label>Link PO <span class="required">*</span></label>
+            <select><option>PO-2026-0125 (Găng tay y tế)</option><option>+ Multi-PO (1 invoice cho nhiều PO)</option></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Số HĐ NCC <span class="required">*</span></label>
+            <input type="text" placeholder="VD: INV-TP-2026-128" value="INV-TP-2026-128">
+          </div>
+          <div class="form-field">
+            <label>Mã CQT (HĐ điện tử)</label>
+            <input type="text" placeholder="K22TBA-XXXXXX">
+            <div class="help">Nếu có mã CQT → primary uniqueness key (globally unique do Tổng cục Thuế cấp)</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Ngày HĐ <span class="required">*</span></label>
+            <input type="date" value="2026-05-20">
+          </div>
+          <div class="form-field">
+            <label>Loại HĐ</label>
+            <select><option>HĐ GTGT (VAT 10%)</option><option>HĐ GTGT (VAT 8%)</option><option>HĐ GTGT (VAT 5%)</option><option>HĐ bán hàng (không VAT)</option><option>HĐ điều chỉnh</option></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Thành tiền chưa VAT</label>
+            <input type="number" value="7954545" style="text-align:right">
+          </div>
+          <div class="form-field">
+            <label>VAT</label>
+            <input type="number" value="795455" style="text-align:right">
+          </div>
+          <div class="form-field">
+            <label>Tổng cộng <span class="required">*</span></label>
+            <input type="number" value="8750000" style="text-align:right"><div class="help">Phải khớp PO (±2% hoặc ±50k)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>2. File HĐ <span class="required">*</span></h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>PDF / ảnh HĐ</label>
+            <input type="file" accept=".pdf,image/*">
+            <div class="help">SHA256 hash sẽ được tính tự động — phát hiện file trùng upload</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert alert-warn">
+        <div class="icon">⚠️</div>
+        <div>
+          <b>Anti-duplicate check kết quả:</b>
+          ✓ DB unique (vendor + số HĐ + năm) — không trùng
+          ✓ Mã CQT — chưa tồn tại
+          ⚠ File SHA256 — <b>khớp với 1 HĐ đã nhập 5 ngày trước</b> (INV-TP-2026-128 ngày 20/05).
+          Có thể là re-scan hoặc duplicate thật.
+          <div style="margin-top:8px"><button class="btn ghost sm" onclick="openModal('m-dup-warn')">So sánh chi tiết</button></div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px">
+        <button class="btn primary">✓ Lưu &amp; chạy 3-way match</button>
+        <button class="btn ghost">Lưu nháp</button>
+        <button class="btn ghost">Huỷ</button>
+      </div>
+    </section>
+
+    <!-- ============ INVOICE DETAIL + 3-WAY MATCH ============ -->
+    <section class="page" id="page-invoice-detail">
+      <div class="page-header">
+        <h1>INV-BM-2026-099 — 3-Way Match Detail</h1>
+        <div class="subtitle">NCC Bình Minh · 18/05/2026 · 15,800,000đ</div>
+      </div>
+
+      <div class="alert alert-danger">
+        <div class="icon">🚫</div>
+        <div>
+          <b>Mismatch detected:</b>
+          Đơn giá Test sinh hoá lệch +45,000đ/hộp so với PO (2,800,000 vs 2,845,000).
+          Thành tiền lệch +180,000đ — vượt ngưỡng 2% / 50,000đ.
+          Payment bị BLOCK đến khi KTT override.
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>3-Way Match Comparison</h2></div>
+        <table class="data">
+          <tr><th>Field</th><th>PO-2026-0120</th><th>GR (24/05)</th><th>Invoice (NCC)</th><th>Match?</th></tr>
+          <tr><td>Test sinh hoá kit — SL</td><td class="num">4</td><td class="num">4</td><td class="num">4</td><td><span class="badge badge-ok">✓</span></td></tr>
+          <tr><td>Test sinh hoá kit — Đơn giá</td><td class="num">2,800,000đ</td><td class="num">—</td><td class="num"><b style="color:var(--danger)">2,845,000đ</b></td><td><span class="badge badge-danger">✗ +45k</span></td></tr>
+          <tr><td>Test sinh hoá kit — Thành tiền</td><td class="num">11,200,000đ</td><td class="num">—</td><td class="num"><b style="color:var(--danger)">11,380,000đ</b></td><td><span class="badge badge-danger">✗ +180k (1.6%)</span></td></tr>
+          <tr><td>Pipette tip — SL/Giá/Tiền</td><td class="num">3 / 400k / 1,200k</td><td class="num">3</td><td class="num">3 / 400k / 1,200k</td><td><span class="badge badge-ok">✓</span></td></tr>
+          <tr><td>VAT</td><td class="num">1,240,000đ</td><td>—</td><td class="num">1,238,000đ</td><td><span class="badge badge-danger">✗ VAT exact required</span></td></tr>
+          <tr><td><b>Tổng</b></td><td class="num">13,640,000đ</td><td>—</td><td class="num"><b>13,818,000đ</b></td><td><span class="badge badge-danger">✗ +178k</span></td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Override (chỉ KTT)</h2></div>
+        <div class="alert alert-info">
+          <div class="icon">ℹ️</div>
+          <div>
+            Vượt 5tr? <b>KHÔNG</b> (chỉ 180k) → chỉ KTT override là đủ, không cần GĐ co-sign.
+            Override sẽ log vào "Exception Override Log" để CFO review monthly.
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px">
+          <button class="btn" onclick="openModal('m-override-mismatch')">⚠ Override mismatch</button>
+          <button class="btn danger">✗ Từ chối invoice (yêu cầu NCC sửa)</button>
+          <button class="btn ghost">Lưu lại sau</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PAYMENT REQUEST LIST ============ -->
+    <section class="page" id="page-pay-req-list">
+      <div class="page-header">
+        <h1>Payment Request (PR-pay)</h1>
+        <div class="subtitle">Đề nghị thanh toán · do Kế toán thanh toán tạo</div>
+      </div>
+      <div class="filter-bar">
+        <input type="search" placeholder="Tìm PR-pay / NCC...">
+        <label>Status:</label>
+        <select><option>Tất cả</option><option>Nháp</option><option>Chờ KTT</option><option>Chờ GĐ</option><option>Đã duyệt — sẵn sàng chi</option><option>Đã chi</option></select>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Danh sách PR-pay</h2>
+          <div class="actions"><button class="btn primary sm" onclick="go('pay-req-create')">+ Tạo PR-pay mới</button></div>
+        </div>
+        <table class="data">
+          <tr><th>Mã</th><th>NCC</th><th>Invoice(s)</th><th class="num">Số tiền</th><th>Method</th><th>Approval</th><th></th></tr>
+          <tr><td><b>PAY-2026-0088</b></td><td>NCC VPP Sài Gòn</td><td>INV-VP-2026-051</td><td class="num">2,100,000đ</td><td><span class="badge badge-info">VCB</span></td><td><span class="badge badge-ok">Đã duyệt</span></td><td><button class="btn sm" onclick="go('payment-exec')">Chi</button></td></tr>
+          <tr><td><b>PAY-2026-0089</b></td><td>NCC Tân Phú</td><td>INV-TP-2026-128</td><td class="num">8,750,000đ</td><td><span class="badge badge-info">VCB</span></td><td><span class="badge badge-warn">Chờ KTT</span></td><td><button class="btn sm">Xem</button></td></tr>
+          <tr><td><b>PAY-2026-0090</b></td><td>NCC Bình Minh</td><td>INV-BM-2026-099 (partial)</td><td class="num">7,000,000đ</td><td><span class="badge badge-info">Eximbank</span></td><td><span class="badge badge-muted">Nháp</span></td><td><button class="btn sm">Sửa</button></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ PAYMENT REQUEST CREATE ============ -->
+    <section class="page" id="page-pay-req-create">
+      <div class="page-header">
+        <h1>Tạo Payment Request</h1>
+        <div class="subtitle">Kế toán thanh toán (CV Linh) · chỉ định 1 người trong 4 KT</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>1. Chọn NCC &amp; Invoice(s)</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>NCC <span class="required">*</span></label>
+            <select><option>NCC Bình Minh</option></select>
+          </div>
+        </div>
+        <table class="data">
+          <tr><th><input type="checkbox"></th><th>Invoice</th><th>Ngày</th><th class="num">Tổng HĐ</th><th class="num">Đã chi</th><th class="num">Còn lại</th><th class="num">Chi lần này</th></tr>
+          <tr>
+            <td><input type="checkbox" checked></td>
+            <td>INV-BM-2026-099</td><td>18/05</td>
+            <td class="num">13,818,000đ</td><td class="num">0</td><td class="num">13,818,000đ</td>
+            <td class="num"><input type="number" value="7000000" style="width:120px;text-align:right"></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox"></td>
+            <td>INV-BM-2026-088</td><td>10/05</td>
+            <td class="num">5,200,000đ</td><td class="num">5,200,000đ</td><td class="num">0</td>
+            <td class="num">—</td>
+          </tr>
+        </table>
+        <div class="help">⚠ Partial payment được phép (tổng các PR-pay cho 1 invoice ≤ invoice total). Overpay → BLOCK + GĐ co-sign override.</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>2. Phương thức &amp; thông tin chi</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Phương thức <span class="required">*</span></label>
+            <select>
+              <option>Chuyển khoản — Vietcombank (TK chi NCC)</option>
+              <option>Chuyển khoản — Eximbank (TK chi NCC)</option>
+              <option>Tiền mặt (chỉ ≤ 5,000,000đ)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Ngày hẹn chi <span class="required">*</span></label>
+            <input type="date" value="2026-05-28">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>STK NCC nhận tiền (auto-fill từ Vendor master)</label>
+            <input type="text" value="1234 5678 9012 — Eximbank — CÔNG TY HOÁ CHẤT BÌNH MINH" readonly>
+            <div class="help">⚠ STK lock từ Vendor master — kế toán thanh toán KHÔNG sửa được ở đây. Đổi STK → đi qua Vendor admin maker/checker.</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Ghi chú thanh toán</label>
+            <textarea rows="2" placeholder="VD: Thanh toán đợt 1/2 cho HĐ #099..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert alert-info">
+        <div class="icon">ℹ️</div>
+        <div>
+          <b>Chuỗi duyệt sẽ chạy:</b>
+          CV Linh (bạn — KT thanh toán) → KTT (CV Thuý) → GĐ.
+          Sau khi duyệt: PR-pay vào "Payment Queue" sẵn sàng chi.
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px">
+        <button class="btn primary">✓ Submit cho duyệt</button>
+        <button class="btn ghost">Lưu nháp</button>
+        <button class="btn ghost">Huỷ</button>
+      </div>
+    </section>
+
+    <!-- ============ PAYMENT LIST ============ -->
+    <section class="page" id="page-payment-list">
+      <div class="page-header">
+        <h1>Payment Queue</h1>
+        <div class="subtitle">Đã duyệt, sẵn sàng chi · sort theo ngày hẹn thanh toán</div>
+      </div>
+      <div class="cards">
+        <div class="card info">
+          <div class="lbl">Quỹ TM AP</div>
+          <div class="val">4.2M</div>
+          <div class="sub">cap 5M/giao dịch</div>
+        </div>
+        <div class="card ok">
+          <div class="lbl">VCB số dư (tham khảo)</div>
+          <div class="val">—</div>
+          <div class="sub">Phase 2 ingest CSV</div>
+        </div>
+        <div class="card ok">
+          <div class="lbl">Eximbank số dư</div>
+          <div class="val">—</div>
+          <div class="sub">Phase 2 ingest CSV</div>
+        </div>
+        <div class="card warn">
+          <div class="lbl">Outstanding Advances</div>
+          <div class="val">3</div>
+          <div class="sub">tổng 22M, &gt;30d: 1</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Sẵn sàng chi (đã duyệt 2 cấp)</h2>
+        </div>
+        <table class="data">
+          <tr><th>PAY</th><th>NCC</th><th>Invoice</th><th class="num">Số tiền</th><th>Method</th><th>Ngày hẹn</th><th></th></tr>
+          <tr>
+            <td><b>PAY-2026-0088</b></td><td>NCC Văn phòng Sài Gòn</td>
+            <td>INV-VP-2026-051</td><td class="num">2,100,000đ</td>
+            <td><span class="badge badge-info">VCB</span></td><td>25/05</td>
+            <td><button class="btn sm" onclick="go('payment-exec')">Chi</button></td>
+          </tr>
+          <tr>
+            <td><b>PAY-2026-0087</b></td><td>NCC VTYT Tân Phú</td>
+            <td>INV-TP-2026-128</td><td class="num">8,750,000đ</td>
+            <td><span class="badge badge-info">VCB</span></td><td>26/05</td>
+            <td><button class="btn sm" disabled style="opacity:.5">🔒 STK changed</button></td>
+          </tr>
+          <tr>
+            <td><b>PAY-2026-0086</b></td><td>NCC Dịch vụ Vệ sinh ABC</td>
+            <td>INV-VS-2026-042</td><td class="num">4,500,000đ</td>
+            <td><span class="badge badge-warn">Tiền mặt</span></td><td>25/05</td>
+            <td><button class="btn sm">Chi</button></td>
+          </tr>
+        </table>
+        <div class="alert alert-warn" style="margin-top:14px">
+          <div class="icon">🔒</div>
+          <div>
+            <b>PAY-2026-0087 bị giữ:</b> STK của NCC VTYT Tân Phú vừa được sửa trong 30 ngày qua.
+            Cần KTT + GĐ co-sign release trước khi chi.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PAYMENT EXECUTION ============ -->
+    <section class="page" id="page-payment-exec">
+      <div class="page-header">
+        <h1>Payment Execution — PAY-2026-0088</h1>
+        <div class="subtitle">NCC Văn phòng Sài Gòn · Invoice INV-VP-2026-051 · 2,100,000đ</div>
+      </div>
+
+      <div class="alert alert-info">
+        <div class="icon">📱</div>
+        <div>
+          <b>Hướng dẫn chi an toàn:</b>
+          1. Scan QR bằng app Vietcombank
+          2. Bank app tự fill STK + số tiền
+          3. Xác nhận chuyển
+          4. Quay lại đây upload screenshot xác nhận
+        </div>
+      </div>
+
+      <div class="qr-card">
+        <div class="qr-img"></div>
+        <div class="qr-info">
+          <div class="label">STK người nhận</div>
+          <div class="stk">0123 4567 8901</div>
+          <div class="amount">2,100,000đ — VCB</div>
+          <div class="vendor">CÔNG TY TNHH VPP SÀI GÒN</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Mark đã chi</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Số GD bank (mã giao dịch)</label>
+            <input type="text" placeholder="VCB-20260524-...">
+          </div>
+          <div class="form-field">
+            <label>Thời điểm chi</label>
+            <input type="datetime-local" value="2026-05-24T14:30">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Screenshot xác nhận bank (BẮT BUỘC)</label>
+            <input type="file" accept="image/*,.pdf">
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px">
+          <button class="btn">✓ Đánh dấu đã chi</button>
+          <button class="btn ghost">Huỷ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VENDOR MASTER ============ -->
+    <section class="page" id="page-vendor">
+      <div class="page-header">
+        <h1>Vendor Master</h1>
+        <div class="subtitle">Webapp = Source of Truth · weekly CSV export sang MISA SME</div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Danh sách NCC active</h2>
+          <div class="actions">
+            <button class="btn ghost sm">Export CSV cho MISA</button>
+            <button class="btn primary sm">+ Tạo NCC mới (maker)</button>
+          </div>
+        </div>
+        <table class="data">
+          <tr><th>Mã NCC</th><th>Tên</th><th>MST</th><th>STK chính</th><th>Bank</th><th>Status</th></tr>
+          <tr><td>NCC-0042</td><td>Công ty TNHH VTYT Tân Phú</td><td>0301234567</td><td>0123 4567 8901</td><td>VCB</td><td><span class="badge badge-warn">⚠ STK sửa 9d</span></td></tr>
+          <tr><td>NCC-0089</td><td>Công ty TNHH VPP Sài Gòn</td><td>0312345678</td><td>0987 6543 2109</td><td>VCB</td><td><span class="badge badge-ok">OK</span></td></tr>
+          <tr><td>NCC-0103</td><td>Công ty Hoá chất Bình Minh</td><td>0314567890</td><td>1234 5678 9012</td><td>Eximbank</td><td><span class="badge badge-ok">OK</span></td></tr>
+          <tr><td>NCC-0112</td><td>Công ty Dịch vụ Vệ sinh ABC</td><td>0316789012</td><td>2345 6789 0123</td><td>VCB</td><td><span class="badge badge-info">Pending checker</span></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ VENDOR STK CHANGE WARNING ============ -->
+    <section class="page" id="page-vendor-stk-change">
+      <div class="page-header">
+        <h1>STK Change — NCC-0042</h1>
+        <div class="subtitle">Công ty TNHH VTYT Tân Phú · sửa bởi <code>kt-thuy@bvyduocsg.vn</code></div>
+      </div>
+
+      <div class="alert alert-danger">
+        <div class="icon">🚨</div>
+        <div>
+          <b>STK NCC vừa bị sửa.</b>
+          Đây là fraud vector đắt nhất trong AP. Mọi payment cho NCC này sẽ bị giữ <b>30 ngày</b>
+          và cần KTT + GĐ co-sign release. CFO đã được notify email tự động.
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Lịch sử thay đổi</h2></div>
+        <table class="data">
+          <tr><th>Thời điểm</th><th>User</th><th>Trường</th><th>Trước</th><th>Sau</th></tr>
+          <tr>
+            <td>24/05 09:14</td><td>kt-thuy</td><td><b>STK chính</b></td>
+            <td>0987 6543 2109</td><td>0123 4567 8901</td>
+          </tr>
+          <tr>
+            <td>15/03 10:22</td><td>kt-thuy</td><td>Địa chỉ</td>
+            <td>123 Lê Văn Sỹ, Q.3</td><td>123 Lê Văn Sỹ, P.13, Q.3</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Maker/Checker — chờ GĐ duyệt</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Lý do thay đổi (BẮT BUỘC)</label>
+            <textarea rows="3" placeholder="NCC gửi thông báo đổi STK qua email ngày 22/05, đính kèm CV xác nhận có dấu mộc..."></textarea>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Bằng chứng (email/CV/SĐT xác nhận)</label>
+            <input type="file" accept="image/*,.pdf">
+          </div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="btn danger">⚠ Yêu cầu GĐ duyệt</button>
+          <button class="btn ghost">Huỷ thay đổi</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ POSSIBLE DUPLICATES DASHBOARD (CFO) ============ -->
+    <section class="page" id="page-duplicates">
+      <div class="page-header">
+        <h1>Possible Duplicates Dashboard</h1>
+        <div class="subtitle">CFO view · 3-layer defense: DB + App + Background detector</div>
+      </div>
+
+      <div class="cards">
+        <div class="card warn">
+          <div class="lbl">File hash trùng (7d)</div>
+          <div class="val">2</div>
+          <div class="sub">soft warn, chưa override</div>
+        </div>
+        <div class="card warn">
+          <div class="lbl">Invoice # gần giống (60d)</div>
+          <div class="val">3</div>
+          <div class="sub">Levenshtein ≤ 2</div>
+        </div>
+        <div class="card danger">
+          <div class="lbl">Overpay attempts blocked</div>
+          <div class="val">1</div>
+          <div class="sub">tháng này</div>
+        </div>
+        <div class="card info">
+          <div class="lbl">Override invoice (30d)</div>
+          <div class="val">4</div>
+          <div class="sub">tất cả có ghi note</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>File hash trùng</h2></div>
+        <table class="data">
+          <tr><th>Hash</th><th>Invoice A</th><th>Invoice B</th><th>NCC</th><th>Phát hiện</th><th></th></tr>
+          <tr>
+            <td><code>a3f9...</code></td>
+            <td>INV-TP-2026-128 (24/05)</td>
+            <td>INV-TP-2026-128 (24/05)</td>
+            <td>NCC VTYT Tân Phú</td>
+            <td>App validation</td>
+            <td><button class="btn ghost sm">So sánh</button></td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Invoice number gần giống (Levenshtein ≤ 2)</h2></div>
+        <table class="data">
+          <tr><th>Invoice A</th><th>Invoice B</th><th>NCC</th><th>Khoảng cách</th><th></th></tr>
+          <tr>
+            <td>INV-VS-2026-042</td>
+            <td>INV-VS-2026-042A</td>
+            <td>NCC Vệ sinh ABC</td>
+            <td>1 ký tự</td>
+            <td><button class="btn ghost sm">Review</button></td>
+          </tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ EXCEPTION OVERRIDE LOG ============ -->
+    <section class="page" id="page-override-log">
+      <div class="page-header">
+        <h1>Exception Override Log</h1>
+        <div class="subtitle">CFO review monthly · audit immutable</div>
+      </div>
+      <div class="panel">
+        <table class="data">
+          <tr><th>Thời điểm</th><th>Loại</th><th>Entity</th><th>Bởi</th><th>Lý do</th><th>Co-sign</th></tr>
+          <tr>
+            <td>22/05 14:30</td>
+            <td><span class="badge badge-warn">3-way mismatch</span></td>
+            <td>PO-2026-0095</td>
+            <td>KTT</td>
+            <td>Lệch giá 180k do NCC giảm theo lô — đã confirm email</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <td>20/05 11:15</td>
+            <td><span class="badge badge-danger">Invoice dup</span></td>
+            <td>INV-BM-2025-001</td>
+            <td>KTT</td>
+            <td>NCC nhỏ reset số HĐ theo năm — số 001 của 2025 ≠ 2024</td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <td>18/05 09:42</td>
+            <td><span class="badge badge-danger">Overpay</span></td>
+            <td>INV-TP-2026-099</td>
+            <td>KTT</td>
+            <td>Phụ phí giao gấp +200k đã thoả thuận miệng</td>
+            <td>GĐ co-signed 18/05 09:45</td>
+          </tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ REPORTS ============ -->
+    <section class="page" id="page-reports">
+      <div class="page-header">
+        <h1>Reports</h1>
+        <div class="subtitle">Export Excel · Phase 1</div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><h2>4 reports chính + 2 anti-fraud reports</h2></div>
+        <table class="data">
+          <tr><th>Report</th><th>Audience</th><th></th></tr>
+          <tr><td><b>AP Aging</b> — outstanding payable × age bucket</td><td>CFO, KTT</td><td><button class="btn ghost sm">Export .xlsx</button></td></tr>
+          <tr><td><b>Spend Analysis</b> — by category × vendor × dept × month</td><td>CFO, GĐ</td><td><button class="btn ghost sm">Export .xlsx</button></td></tr>
+          <tr><td><b>Exception Override Log</b></td><td>CFO monthly</td><td><button class="btn ghost sm">Export .xlsx</button></td></tr>
+          <tr><td><b>Vendor Master Change Log</b></td><td>CFO, GĐ</td><td><button class="btn ghost sm">Export .xlsx</button></td></tr>
+          <tr><td><b>Possible Duplicates Dashboard</b> (live)</td><td>CFO</td><td><button class="btn ghost sm">Open dashboard</button></td></tr>
+          <tr><td><b>Outstanding Advances List</b></td><td>CFO, KTT</td><td><button class="btn ghost sm">Export .xlsx</button></td></tr>
+        </table>
+        <div class="todo-note">
+          <b>TODO:</b> Wireframe chi tiết cho từng report sẽ được sharpen ở /to-prd + /to-issues.
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VENDOR CREATE (maker) ============ -->
+    <section class="page" id="page-vendor-create">
+      <div class="page-header">
+        <h1>Tạo NCC mới — Maker (KTT)</h1>
+        <div class="subtitle">Sau khi submit: GĐ (checker) phải duyệt trước khi NCC active</div>
+      </div>
+
+      <div class="alert alert-warn">
+        <div class="icon">🛡️</div>
+        <div>
+          <b>Vendor master = fraud vector số 1 trong AP.</b>
+          Maker (bạn — KTT) tạo → Checker (GĐ) duyệt → NCC active.
+          Mọi thay đổi sau này, đặc biệt STK, đều đi qua maker/checker tương tự.
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>1. Thông tin pháp lý</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Tên NCC (đầy đủ) <span class="required">*</span></label>
+            <input type="text" placeholder="VD: CÔNG TY TNHH VẬT TƯ Y TẾ ABC">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Mã NCC nội bộ <span class="required">*</span></label>
+            <input type="text" placeholder="Auto-suggest: NCC-0125" value="NCC-0125">
+            <div class="help">Dùng làm khoá đối soát với MISA SME</div>
+          </div>
+          <div class="form-field">
+            <label>Mã số thuế <span class="required">*</span></label>
+            <input type="text" placeholder="0312345678">
+            <div class="help">⚠ Sẽ check trùng MST — nếu trùng tên khác → warning vendor giả</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Địa chỉ trụ sở</label>
+            <input type="text">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Người liên hệ (sales)</label>
+            <input type="text">
+          </div>
+          <div class="form-field">
+            <label>SĐT</label>
+            <input type="tel">
+          </div>
+          <div class="form-field">
+            <label>Email</label>
+            <input type="email">
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>2. Tài khoản ngân hàng</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>STK chính nhận thanh toán <span class="required">*</span></label>
+            <input type="text" placeholder="VD: 0123456789">
+          </div>
+          <div class="form-field">
+            <label>Bank <span class="required">*</span></label>
+            <select><option>Vietcombank (VCB)</option><option>Eximbank</option><option>BIDV</option><option>Techcombank</option><option>VPBank</option><option>Khác</option></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Chủ TK (in hoa, không dấu)</label>
+            <input type="text" placeholder="CONG TY TNHH ABC">
+            <div class="help">⚠ Phải khớp tên NCC. Lệch tên = fraud flag.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>3. Bằng chứng pháp lý <span class="required">*</span></h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Giấy phép kinh doanh / GCN ĐKKD</label>
+            <input type="file" accept=".pdf,image/*">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>CV xác nhận STK có dấu mộc NCC</label>
+            <input type="file" accept=".pdf,image/*">
+            <div class="help">Bằng chứng để chống fraud STK swap về sau</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>4. Loại NCC (cho map MISA)</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Categories NCC này cung cấp <span class="required">*</span></label>
+            <select multiple style="height:90px">
+              <option selected>VTYT tiêu hao</option>
+              <option>Hoá chất / sinh phẩm XN</option>
+              <option>Văn phòng phẩm</option>
+              <option>Dịch vụ outsource</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Mã hạch toán MISA (TT200)</label>
+            <input type="text" placeholder="Vd: 6273 — Vật liệu phục vụ chẩn đoán">
+            <div class="help">KTT phải audit chart MISA trước (discovery task)</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px">
+        <button class="btn primary">✓ Submit cho GĐ duyệt (checker)</button>
+        <button class="btn ghost">Lưu nháp</button>
+        <button class="btn ghost">Huỷ</button>
+      </div>
+    </section>
+
+    <!-- ============ ADVANCE LIST ============ -->
+    <section class="page" id="page-advance-list">
+      <div class="page-header">
+        <h1>Tạm ứng NCC (Vendor Advance)</h1>
+        <div class="subtitle">Chi trước khi có invoice · reconcile sau khi invoice về</div>
+      </div>
+
+      <div class="cards">
+        <div class="card warn"><div class="lbl">Outstanding advances</div><div class="val">3</div><div class="sub">tổng 22M</div></div>
+        <div class="card danger"><div class="lbl">&gt; 30 ngày chưa reconcile</div><div class="val">1</div><div class="sub">cần CFO review</div></div>
+        <div class="card ok"><div class="lbl">Reconciled tháng này</div><div class="val">5</div></div>
+        <div class="card info"><div class="lbl">Avg lead time</div><div class="val">12d</div><div class="sub">advance → invoice</div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Outstanding advances (chưa link invoice)</h2>
+          <div class="actions"><button class="btn primary sm" onclick="go('advance-create')">+ Tạo Advance mới</button></div>
+        </div>
+        <table class="data">
+          <tr><th>Mã</th><th>NCC</th><th>PO link</th><th class="num">Số tiền</th><th>Chi ngày</th><th>Ngày chờ</th><th></th></tr>
+          <tr><td><b>ADV-2026-0012</b></td><td>NCC Bình Minh</td><td>PO-2026-0130 (đặt máy XN mới)</td><td class="num">15,000,000đ</td><td>20/04</td><td><span class="badge badge-danger">34d ⚠</span></td><td><button class="btn sm" onclick="openModal('m-reconcile-advance')">Reconcile</button></td></tr>
+          <tr><td><b>ADV-2026-0015</b></td><td>NCC Tân Phú</td><td>PO-2026-0140</td><td class="num">5,000,000đ</td><td>10/05</td><td><span class="badge badge-warn">14d</span></td><td><button class="btn sm">Reconcile</button></td></tr>
+          <tr><td><b>ADV-2026-0016</b></td><td>NCC Vệ sinh ABC</td><td>Hợp đồng năm 2026</td><td class="num">2,000,000đ</td><td>18/05</td><td><span class="badge badge-ok">6d</span></td><td><button class="btn sm">Reconcile</button></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ ADVANCE CREATE ============ -->
+    <section class="page" id="page-advance-create">
+      <div class="page-header">
+        <h1>Tạo Tạm ứng NCC</h1>
+        <div class="subtitle">Chi trước cho NCC khi chưa có invoice · hạch toán TK 331 · cần đi qua approval chain như payment thường</div>
+      </div>
+
+      <div class="alert alert-warn">
+        <div class="icon">⚠️</div>
+        <div>
+          <b>Advance = fraud risk cao</b> (chi tiền mà chưa có hàng/dịch vụ).
+          Yêu cầu: có PO/hợp đồng làm căn cứ + ngày dự kiến reconcile + alert nếu &gt;30d chưa có invoice.
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Thông tin Advance</h2></div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>NCC <span class="required">*</span></label>
+            <select><option>NCC Bình Minh</option></select>
+          </div>
+          <div class="form-field">
+            <label>Loại căn cứ <span class="required">*</span></label>
+            <select><option>PO đã duyệt</option><option>Hợp đồng định kỳ</option><option>Văn bản thoả thuận khác</option></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>PO / Hợp đồng số <span class="required">*</span></label>
+            <input type="text" placeholder="PO-2026-0130">
+          </div>
+          <div class="form-field">
+            <label>Số tiền advance <span class="required">*</span></label>
+            <input type="number" placeholder="15000000" style="text-align:right">
+            <div class="help">Thường ≤ 30% giá trị PO/HĐ — vượt → cần GĐ note lý do</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Phương thức chi <span class="required">*</span></label>
+            <select><option>VCB</option><option>Eximbank</option><option>Tiền mặt (≤5tr)</option></select>
+          </div>
+          <div class="form-field">
+            <label>Ngày dự kiến nhận hàng / invoice cuối</label>
+            <input type="date" value="2026-06-15">
+            <div class="help">Alert tự động nếu vượt ngày này 7 ngày mà chưa reconcile</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Lý do tạm ứng <span class="required">*</span></label>
+            <textarea rows="3" placeholder="VD: NCC yêu cầu trả trước 30% để đặt máy XN nhập khẩu từ Đức, lead time 60 ngày..."></textarea>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Văn bản căn cứ (PO/HĐ/yêu cầu cọc của NCC)</label>
+            <input type="file" accept=".pdf,image/*" multiple>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px">
+        <button class="btn primary">✓ Submit cho duyệt</button>
+        <button class="btn ghost">Huỷ</button>
+      </div>
+    </section>
+
+    <!-- ============ CASH FUND MANAGEMENT ============ -->
+    <section class="page" id="page-cash-fund">
+      <div class="page-header">
+        <h1>Cash Fund (Quỹ TM AP)</h1>
+        <div class="subtitle">Thủ quỹ: Cô Hằng · ≤ 5tr/giao dịch · tách biệt quỹ thu B2C của lễ tân</div>
+      </div>
+
+      <div class="cards">
+        <div class="card info"><div class="lbl">Số dư hệ thống</div><div class="val">4.2M</div><div class="sub">cập nhật 14:30</div></div>
+        <div class="card warn"><div class="lbl">Số dư thực tế (kiểm gần nhất)</div><div class="val">4.2M</div><div class="sub">23/05 17:30</div></div>
+        <div class="card ok"><div class="lbl">Chi hôm nay</div><div class="val">800k</div><div class="sub">2 giao dịch</div></div>
+        <div class="card info"><div class="lbl">Top-up gần nhất</div><div class="val">5M</div><div class="sub">22/05 từ VCB</div></div>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-bottom:18px">
+        <button class="btn primary" onclick="openModal('m-cash-topup')">💵 Top-up quỹ (từ bank)</button>
+        <button class="btn" onclick="openModal('m-cash-count')">📋 Kiểm quỹ cuối ngày</button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Lịch sử giao dịch tiền mặt (7 ngày)</h2></div>
+        <table class="data">
+          <tr><th>Thời điểm</th><th>Loại</th><th>Nội dung</th><th class="num">Số tiền</th><th class="num">Số dư sau</th><th>Bằng chứng</th></tr>
+          <tr><td>24/05 11:00</td><td><span class="badge badge-warn">Chi</span></td><td>PAY-2026-0086 — NCC Vệ sinh ABC</td><td class="num">-500,000đ</td><td class="num">4,200,000đ</td><td>📎 Phiếu chi</td></tr>
+          <tr><td>24/05 09:30</td><td><span class="badge badge-warn">Chi</span></td><td>PAY-2026-0084 — NCC sửa chữa nhỏ</td><td class="num">-300,000đ</td><td class="num">4,700,000đ</td><td>📎 Phiếu chi</td></tr>
+          <tr><td>23/05 17:30</td><td><span class="badge badge-info">Kiểm quỹ</span></td><td>Thủ quỹ Hằng kiểm cuối ngày — khớp</td><td class="num">—</td><td class="num">5,000,000đ</td><td>📎 BB kiểm quỹ</td></tr>
+          <tr><td>22/05 10:00</td><td><span class="badge badge-ok">Top-up</span></td><td>Rút từ VCB → quỹ TM AP</td><td class="num">+5,000,000đ</td><td class="num">5,000,000đ</td><td>📎 GD bank</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ AUDIT LOG VIEWER ============ -->
+    <section class="page" id="page-audit-log">
+      <div class="page-header">
+        <h1>Audit Log Viewer</h1>
+        <div class="subtitle">Append-only · 10 năm retention · CFO search tự do</div>
+      </div>
+
+      <div class="filter-bar">
+        <input type="search" placeholder="Tìm theo entity ID, user, mô tả...">
+        <label>User:</label>
+        <select><option>Tất cả</option><option>kt-thuy (KTT)</option><option>kt-linh (KT TT)</option><option>gd-an (GĐ)</option></select>
+        <label>Action:</label>
+        <select><option>Tất cả</option><option>Create</option><option>Update</option><option>Approve</option><option>Override</option><option>STK change</option></select>
+        <label>Entity:</label>
+        <select><option>Tất cả</option><option>PR</option><option>PO</option><option>GR</option><option>Invoice</option><option>Payment</option><option>Vendor</option></select>
+        <label>Từ:</label>
+        <input type="date" value="2026-05-01">
+        <label>Đến:</label>
+        <input type="date" value="2026-05-24">
+      </div>
+
+      <div class="panel">
+        <table class="data">
+          <tr><th>Thời điểm</th><th>User</th><th>Action</th><th>Entity</th><th>IP</th><th>Thay đổi</th><th></th></tr>
+          <tr>
+            <td>24/05 09:14:22</td><td>kt-thuy</td>
+            <td><span class="badge badge-danger">STK change</span></td>
+            <td>Vendor NCC-0042</td><td>192.168.1.45</td>
+            <td><span class="diff"><span class="del">0987 6543 2109</span> → <span class="add">0123 4567 8901</span></span></td>
+            <td><button class="btn ghost sm" onclick="openModal('m-audit-detail')">Detail</button></td>
+          </tr>
+          <tr>
+            <td>24/05 08:42:11</td><td>kt-thuy</td>
+            <td><span class="badge badge-warn">Override</span></td>
+            <td>Invoice INV-BM-2026-099</td><td>192.168.1.45</td>
+            <td>3-way mismatch override (+180k, ghi note)</td>
+            <td><button class="btn ghost sm">Detail</button></td>
+          </tr>
+          <tr>
+            <td>24/05 08:30:05</td><td>gd-an</td>
+            <td><span class="badge badge-ok">Approve</span></td>
+            <td>PR-2026-0141</td><td>113.22.1.88</td>
+            <td>PR Approved — VPP 2.1M cho hành chính</td>
+            <td><button class="btn ghost sm">Detail</button></td>
+          </tr>
+          <tr>
+            <td>23/05 17:30:00</td><td>tq-hang</td>
+            <td><span class="badge badge-info">Create</span></td>
+            <td>CashCount</td><td>192.168.1.50</td>
+            <td>Kiểm quỹ cuối ngày — khớp 5M</td>
+            <td><button class="btn ghost sm">Detail</button></td>
+          </tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ AP AGING REPORT ============ -->
+    <section class="page" id="page-rpt-ap-aging">
+      <div class="page-header">
+        <h1>📈 AP Aging Report</h1>
+        <div class="subtitle">Outstanding payable theo NCC × age bucket · Excel export</div>
+      </div>
+      <div class="filter-bar">
+        <label>As of:</label>
+        <input type="date" value="2026-05-24">
+        <label>Bank:</label>
+        <select><option>Tất cả</option><option>VCB</option><option>Eximbank</option></select>
+        <button class="btn ghost sm" style="margin-left:auto">📥 Export .xlsx</button>
+      </div>
+      <div class="panel">
+        <table class="data">
+          <tr><th>NCC</th><th class="num">0–30d</th><th class="num">31–60d</th><th class="num">61–90d</th><th class="num">&gt; 90d</th><th class="num">Tổng</th></tr>
+          <tr><td>NCC Tân Phú</td><td class="num">8,750,000</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num"><b>8,750,000</b></td></tr>
+          <tr><td>NCC Bình Minh</td><td class="num">7,000,000</td><td class="num">3,200,000</td><td class="num">—</td><td class="num">—</td><td class="num"><b>10,200,000</b></td></tr>
+          <tr><td>NCC Vệ sinh ABC</td><td class="num">4,500,000</td><td class="num">—</td><td class="num">2,100,000</td><td class="num">—</td><td class="num"><b>6,600,000</b></td></tr>
+          <tr><td>NCC IT Outsource</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num" style="color:var(--danger)"><b>1,800,000 ⚠</b></td><td class="num"><b>1,800,000</b></td></tr>
+          <tr style="font-weight:700;background:var(--soft)"><td>TỔNG</td><td class="num">20,250,000</td><td class="num">3,200,000</td><td class="num">2,100,000</td><td class="num" style="color:var(--danger)">1,800,000</td><td class="num"><b>27,350,000</b></td></tr>
+        </table>
+        <div class="alert alert-warn" style="margin-top:14px">
+          <div class="icon">⚠️</div>
+          <div><b>NCC IT Outsource có khoản &gt;90 ngày</b> — kiểm tra lý do trễ chi, có thể là dispute hoặc bị quên.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SPEND ANALYSIS ============ -->
+    <section class="page" id="page-rpt-spend">
+      <div class="page-header">
+        <h1>📈 Spend Analysis</h1>
+        <div class="subtitle">By category × vendor × department × month</div>
+      </div>
+      <div class="filter-bar">
+        <label>Period:</label>
+        <select><option>Tháng 5/2026</option><option>Q2/2026</option><option>YTD 2026</option><option>Custom range</option></select>
+        <label>Group by:</label>
+        <select><option>Category</option><option>Vendor</option><option>Department</option><option>Category × Department</option></select>
+        <button class="btn ghost sm" style="margin-left:auto">📥 Export .xlsx</button>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><h2>Spend by Category × Department (tháng 5/2026)</h2></div>
+        <table class="data">
+          <tr><th>Department</th><th class="num">VTYT</th><th class="num">Hoá chất XN</th><th class="num">VPP</th><th class="num">Dịch vụ</th><th class="num">Tổng</th></tr>
+          <tr><td>Khoa Khám bệnh</td><td class="num">28,400,000</td><td class="num">—</td><td class="num">800,000</td><td class="num">—</td><td class="num"><b>29,200,000</b></td></tr>
+          <tr><td>Khoa Xét nghiệm</td><td class="num">5,200,000</td><td class="num">48,200,000</td><td class="num">200,000</td><td class="num">3,500,000</td><td class="num"><b>57,100,000</b></td></tr>
+          <tr><td>Khoa Cận lâm sàng</td><td class="num">28,800,000</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num"><b>28,800,000</b></td></tr>
+          <tr><td>Hành chính</td><td class="num">—</td><td class="num">—</td><td class="num">7,600,000</td><td class="num">19,300,000</td><td class="num"><b>26,900,000</b></td></tr>
+          <tr style="font-weight:700;background:var(--soft)"><td>TỔNG</td><td class="num">62,400,000</td><td class="num">48,200,000</td><td class="num">8,600,000</td><td class="num">22,800,000</td><td class="num"><b>142,000,000</b></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ OUTSTANDING ADVANCES REPORT ============ -->
+    <section class="page" id="page-rpt-advances">
+      <div class="page-header">
+        <h1>📈 Outstanding Advances Report</h1>
+        <div class="subtitle">Tạm ứng đã chi, chưa reconcile invoice · CFO monthly review</div>
+      </div>
+      <div class="filter-bar">
+        <label>Lọc:</label>
+        <select><option>Tất cả</option><option>&gt; 30 ngày</option><option>Sắp đến deadline reconcile</option></select>
+        <button class="btn ghost sm" style="margin-left:auto">📥 Export .xlsx</button>
+      </div>
+      <div class="panel">
+        <table class="data">
+          <tr><th>Mã</th><th>NCC</th><th>Căn cứ</th><th class="num">Số tiền</th><th>Chi ngày</th><th>Deadline reconcile</th><th>Tuổi</th></tr>
+          <tr><td>ADV-2026-0012</td><td>NCC Bình Minh</td><td>PO-2026-0130</td><td class="num">15,000,000đ</td><td>20/04</td><td>20/06</td><td><span class="badge badge-danger">34d ⚠</span></td></tr>
+          <tr><td>ADV-2026-0015</td><td>NCC Tân Phú</td><td>PO-2026-0140</td><td class="num">5,000,000đ</td><td>10/05</td><td>10/06</td><td><span class="badge badge-warn">14d</span></td></tr>
+          <tr><td>ADV-2026-0016</td><td>NCC Vệ sinh ABC</td><td>HĐ 2026</td><td class="num">2,000,000đ</td><td>18/05</td><td>—</td><td><span class="badge badge-ok">6d</span></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ MISA EXPORT ============ -->
+    <section class="page" id="page-misa-export">
+      <div class="page-header">
+        <h1>📤 MISA SME Export</h1>
+        <div class="subtitle">Weekly CSV cho KTT import vào MISA SME desktop qua "Nhập từ Excel"</div>
+      </div>
+
+      <div class="cards">
+        <div class="card warn"><div class="lbl">Pending export</div><div class="val">2</div><div class="sub">Vendors + Payments</div></div>
+        <div class="card ok"><div class="lbl">Export gần nhất</div><div class="val">17/05</div><div class="sub">28 records</div></div>
+        <div class="card info"><div class="lbl">YTD exports</div><div class="val">20</div></div>
+        <div class="card info"><div class="lbl">Mã CoA mapped</div><div class="val">12</div><div class="sub">/ 14 categories</div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Vendor Master changes (18/05 – 24/05)</h2></div>
+        <table class="data">
+          <tr><th>Loại</th><th>Mã NCC</th><th>Tên</th><th>Field thay đổi</th></tr>
+          <tr><td><span class="badge badge-ok">Tạo mới</span></td><td>NCC-0125</td><td>Cty TNHH VTYT XYZ</td><td>—</td></tr>
+          <tr><td><span class="badge badge-warn">Sửa STK</span></td><td>NCC-0042</td><td>Cty TNHH VTYT Tân Phú</td><td>STK chính</td></tr>
+        </table>
+        <div style="margin-top:14px"><button class="btn">📥 Tải vendor_changes_W21_2026.xlsx</button></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Payment Vouchers (đã chi 18/05 – 24/05)</h2></div>
+        <table class="data">
+          <tr><th>PAY</th><th>NCC</th><th class="num">Số tiền</th><th>Mã CoA chi phí</th><th>Method</th></tr>
+          <tr><td>PAY-2026-0086</td><td>NCC Vệ sinh ABC</td><td class="num">500,000đ</td><td>6278</td><td>Cash</td></tr>
+          <tr><td>PAY-2026-0084</td><td>NCC sửa chữa</td><td class="num">300,000đ</td><td>6277</td><td>Cash</td></tr>
+          <tr><td>PAY-2026-0082</td><td>NCC Tân Phú</td><td class="num">8,750,000đ</td><td>6273</td><td>VCB</td></tr>
+        </table>
+        <div style="margin-top:14px;display:flex;gap:10px">
+          <button class="btn">📥 Tải payment_vouchers_W21_2026.xlsx</button>
+          <button class="btn ghost">✓ Mark đã import vào MISA</button>
+        </div>
+      </div>
+
+      <div class="alert alert-info">
+        <div class="icon">ℹ️</div>
+        <div>
+          <b>Workflow:</b>
+          1. Tải file Excel xuống
+          2. Mở MISA SME → menu "Tệp" → "Nhập từ Excel"
+          3. Chọn template tương ứng (Vendor master / Phiếu chi)
+          4. Kiểm tra preview → Import
+          5. Quay lại đây bấm "Mark đã import"
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ NOTIFICATIONS INBOX ============ -->
+    <section class="page" id="page-notifications">
+      <div class="page-header">
+        <h1>🔔 Notifications</h1>
+        <div class="subtitle">In-app inbox · email cũng đã gửi tới webapp@bvyduocsg.vn</div>
+      </div>
+      <div class="filter-bar">
+        <label>Filter:</label>
+        <select><option>Tất cả</option><option>Unread only</option><option>Critical alerts</option><option>Approvals</option></select>
+        <button class="btn ghost sm" style="margin-left:auto">Mark all as read</button>
+      </div>
+      <div class="panel" style="padding:0">
+        <div class="notif-item unread">
+          <div class="dot"></div>
+          <div class="body">
+            <div class="title">🚨 STK của NCC VTYT Tân Phú vừa bị sửa</div>
+            <div class="desc">Sửa bởi <code>kt-thuy</code>. Payment liên quan đang giữ 30 ngày chờ co-sign 2-eyes.</div>
+          </div>
+          <div class="time">2 phút trước</div>
+        </div>
+        <div class="notif-item unread">
+          <div class="dot"></div>
+          <div class="body">
+            <div class="title">📝 PR-2026-0142 chờ KTT duyệt</div>
+            <div class="desc">BS. Hùng (Khoa XN) · Hoá chất XN · 12,400,000đ</div>
+          </div>
+          <div class="time">35 phút trước</div>
+        </div>
+        <div class="notif-item unread">
+          <div class="dot"></div>
+          <div class="body">
+            <div class="title">⚠️ Override request — co-sign GĐ cần thiết</div>
+            <div class="desc">KTT override mismatch PO-2026-0098, lệch 180k (vượt 5tr threshold gần đây)</div>
+          </div>
+          <div class="time">1h trước</div>
+        </div>
+        <div class="notif-item read">
+          <div class="dot"></div>
+          <div class="body">
+            <div class="title">✓ PAY-2026-0080 đã chi xong</div>
+            <div class="desc">2,400,000đ cho NCC VPP Sài Gòn qua VCB</div>
+          </div>
+          <div class="time">Hôm qua</div>
+        </div>
+        <div class="notif-item read">
+          <div class="dot"></div>
+          <div class="body">
+            <div class="title">📊 Daily digest sáng 24/05</div>
+            <div class="desc">7 pending approvals · 2 exceptions · 1 critical alert</div>
+          </div>
+          <div class="time">07:00 hôm nay</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PROFILE + 2FA SETUP ============ -->
+    <section class="page" id="page-profile">
+      <div class="page-header">
+        <h1>👤 Profile — CV Thuý (KTT)</h1>
+        <div class="subtitle">Tài khoản · 2FA · notification preferences</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Thông tin tài khoản</h2></div>
+        <div class="form-row">
+          <div class="form-field"><label>Họ tên</label><input type="text" value="Nguyễn Thị Thuý"></div>
+          <div class="form-field"><label>Chức vụ</label><input type="text" value="Kế toán trưởng" readonly></div>
+        </div>
+        <div class="form-row">
+          <div class="form-field"><label>Email</label><input type="email" value="kt-thuy@bvyduocsg.vn"></div>
+          <div class="form-field"><label>SĐT (cho SMS backup)</label><input type="tel" value="090 123 4567"></div>
+        </div>
+        <div style="margin-top:14px"><button class="btn ghost">Đổi mật khẩu</button></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>🔐 2FA (TOTP) — BẮT BUỘC cho role KTT</h2></div>
+        <div class="alert alert-ok" style="background:var(--ok-soft);border-left:4px solid var(--ok);color:var(--ok)">
+          <div class="icon">✓</div>
+          <div>
+            <b>2FA đã enable</b> từ 12/04/2026 với app Microsoft Authenticator.
+            10 mã backup còn 8 lần dùng được.
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px">
+          <button class="btn ghost" onclick="openModal('m-2fa-reset')">⚠ Reset 2FA (cần GĐ approve)</button>
+          <button class="btn ghost">Tải lại mã backup</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>📧 Notification preferences</h2></div>
+        <table class="data">
+          <tr><th>Loại notification</th><th>In-app</th><th>Email</th><th>Email digest</th></tr>
+          <tr><td>Approval request gửi đến tôi</td><td>✓ (luôn)</td><td><input type="checkbox" checked></td><td>—</td></tr>
+          <tr><td>Critical alert (STK, override, split)</td><td>✓ (luôn)</td><td>✓ (BẮT BUỘC)</td><td>—</td></tr>
+          <tr><td>Reminder &gt; 24h pending</td><td>✓</td><td><input type="checkbox" checked></td><td>—</td></tr>
+          <tr><td>Daily digest (7h sáng)</td><td>—</td><td>—</td><td><input type="checkbox" checked></td></tr>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ============ MODALS ============ -->
+
+<!-- Approve batch (GĐ) -->
+<div class="modal-backdrop" id="m-approve-batch">
+  <div class="modal">
+    <div class="modal-header"><h3>Duyệt batch — 4 items</h3><button class="x" onclick="closeModal('m-approve-batch')">×</button></div>
+    <div class="modal-body">
+      <p style="margin-bottom:12px">Bạn sắp duyệt 4 items tổng cộng <b>59,200,000đ</b>. Sau khi duyệt: 2 PR sẽ tự sinh PO gửi NCC, 2 Payment sẽ vào queue sẵn sàng chi.</p>
+      <div class="form-field">
+        <label>Ghi chú (option, áp dụng cho tất cả)</label>
+        <textarea rows="2" placeholder="Vd: Duyệt theo proposal tháng 5..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn ghost" onclick="closeModal('m-approve-batch')">Huỷ</button>
+      <button class="btn primary" onclick="closeModal('m-approve-batch')">✓ Duyệt 4 items</button>
+    </div>
+  </div>
+</div>
+
+<!-- Co-sign override (GĐ) -->
+<div class="modal-backdrop" id="m-cosign-override">
+  <div class="modal">
+    <div class="modal-header"><h3>Co-sign override — PO-2026-0098</h3><button class="x" onclick="closeModal('m-cosign-override')">×</button></div>
+    <div class="modal-body">
+      <div class="alert alert-warn"><div class="icon">⚠️</div><div>
+        KTT đã override 3-way mismatch (+180,000đ, NCC Bình Minh).
+        Vì override > 5tr threshold gần đây, cần GĐ co-sign.
+      </div></div>
+      <p><b>Note KTT:</b> "Lệch giá 180k do NCC giảm theo lô — đã confirm email NCC."</p>
+      <div class="form-field" style="margin-top:14px">
+        <label>Quyết định GĐ <span class="required">*</span></label>
+        <textarea rows="2" placeholder="Ghi rõ lý do co-sign / từ chối..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn ghost" onclick="closeModal('m-cosign-override')">Từ chối</button>
+      <button class="btn primary" onclick="closeModal('m-cosign-override')">✓ Co-sign</button>
+    </div>
+  </div>
+</div>
+
+<!-- Send PO to vendor -->
+<div class="modal-backdrop" id="m-send-po">
+  <div class="modal">
+    <div class="modal-header"><h3>Gửi lại PO cho NCC</h3><button class="x" onclick="closeModal('m-send-po')">×</button></div>
+    <div class="modal-body">
+      <div class="form-field"><label>Email người nhận</label><input type="email" value="sales@tanphu.vn"></div>
+      <div class="form-field" style="margin-top:10px"><label>Email CC (option)</label><input type="email" placeholder="kt-linh@bvyduocsg.vn"></div>
+      <div class="form-field" style="margin-top:10px"><label>Ghi chú trong email</label><textarea rows="3">Kính gửi anh/chị, đính kèm PO-2026-0125. Vui lòng xác nhận đã nhận. Trân trọng.</textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn ghost" onclick="closeModal('m-send-po')">Huỷ</button>
+      <button class="btn primary" onclick="closeModal('m-send-po')">📧 Gửi</button>
+    </div>
+  </div>
+</div>
+
+<!-- Duplicate warning compare -->
+<div class="modal-backdrop" id="m-dup-warn">
+  <div class="modal lg">
+    <div class="modal-header"><h3>So sánh duplicate invoice</h3><button class="x" onclick="closeModal('m-dup-warn')">×</button></div>
+    <div class="modal-body">
+      <div class="alert alert-warn"><div class="icon">⚠️</div><div>SHA256 file hash khớp 100%. Đây có thể là re-scan của 1 HĐ duy nhất.</div></div>
+      <table class="data" style="margin-top:14px">
+        <tr><th>Field</th><th>Đang nhập (mới)</th><th>Đã có (INV-TP-2026-128, 5d trước)</th></tr>
+        <tr><td>Vendor</td><td>NCC Tân Phú</td><td>NCC Tân Phú</td></tr>
+        <tr><td>Số HĐ</td><td>INV-TP-2026-128</td><td>INV-TP-2026-128</td></tr>
+        <tr><td>Ngày HĐ</td><td>20/05/2026</td><td>20/05/2026</td></tr>
+        <tr><td>Tổng</td><td>8,750,000đ</td><td>8,750,000đ</td></tr>
+        <tr><td>File SHA256</td><td colspan="2"><code>a3f9...d2e4 (KHỚP)</code></td></tr>
+      </table>
+      <div class="form-field" style="margin-top:14px">
+        <label>Nếu KHÔNG phải duplicate, ghi rõ lý do override <span class="required">*</span></label>
+        <textarea rows="2" placeholder="Vd: NCC tái phát HĐ do bản đầu mất chữ ký, nội dung giống hệt..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn ghost" onclick="closeModal('m-dup-warn')">Huỷ nhập (đây là duplicate)</button>
+      <button class="btn danger" onclick="closeModal('m-dup-warn')">⚠ Override &amp; nhập tiếp</button>
+    </div>
+  </div>
+</div>
+
+<!-- Override mismatch (KTT) -->
+<div class="modal-backdrop" id="m-override-mismatch">
+  <div class="modal">
+    <div class="modal-header"><h3>Override 3-way mismatch — KTT</h3><button class="x" onclick="closeModal('m-override-mismatch')">×</button></div>
+    <div class="modal-body">
+      <div class="alert alert-warn"><div class="icon">⚠️</div><div>
+        Bạn đang override mismatch +180,000đ (1.6% trên thành tiền).
+        Override sẽ log vào "Exception Override Log" — CFO review monthly.
+        <br>Vượt 5tr? <b>KHÔNG</b> — chỉ KTT đủ thẩm quyền, không cần GĐ co-sign.
+      </div></div>
+      <div class="form-field" style="margin-top:14px">
+        <label>Lý do override (BẮT BUỘC) <span class="required">*</span></label>
+        <textarea rows="4" placeholder="Vd: NCC giảm giá theo lô đã thoả thuận miệng + email confirm ngày 15/05. Đính kèm bằng chứng email."></textarea>
+      </div>
+      <div class="form-field" style="margin-top:10px">
+        <label>Bằng chứng (email, CV, biên bản)</label>
+        <input type="file" accept="*/*" multiple>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn ghost" onclick="closeModal('m-override-mismatch')">Huỷ</button>
+      <button class="btn danger" onclick="closeModal('m-override-mismatch')">⚠ Override</button>
+    </div>
+  </div>
+</div>
+
+<!-- Reconcile advance -->
+<div class="modal-backdrop" id="m-reconcile-advance">
+  <div class="modal lg">
+    <div class="modal-header"><h3>Reconcile ADV-2026-0012 — NCC Bình Minh</h3><button class="x" onclick="closeModal('m-reconcile-advance')">×</button></div>
+    <div class="modal-body">
+      <p style="margin-bottom:12px">Advance: <b>15,000,000đ</b> (chi 20/04, PO-2026-0130 đặt máy XN)</p>
+      <p style="margin-bottom:14px">Chọn invoice(s) để link cho reconciliation:</p>
+      <table class="data">
+        <tr><th><input type="checkbox"></th><th>Invoice</th><th>Ngày</th><th class="num">Số tiền</th><th class="num">Áp advance</th></tr>
+        <tr><td><input type="checkbox" checked></td><td>INV-BM-2026-110 (Máy XN)</td><td>22/05</td><td class="num">48,000,000đ</td><td class="num"><input type="number" value="15000000" style="width:120px;text-align:right"></td></tr>
+      </table>
+      <div class="alert alert-info" style="margin-top:14px"><div class="icon">ℹ️</div><div>
+        Sau reconcile: invoice còn lại 33,000,000đ cần tạo PR-pay riêng để chi nốt.
+      </div></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn ghost" onclick="closeModal('m-reconcile-advance')">Huỷ</button>
+      <button class="btn primary" onclick="closeModal('m-reconcile-advance')">✓ Reconcile</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cash topup -->
+<div class="modal-backdrop" id="m-cash-topup">
+  <div class="modal">
+    <div class="modal-header"><h3>Top-up Quỹ TM AP (rút từ bank)</h3><button class="x" onclick="closeModal('m-cash-topup')">×</button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-field"><label>Số tiền</label><input type="number" placeholder="5000000" style="text-align:right"></div>
+        <div class="form-field"><label>Rút từ TK</label><select><option>VCB</option><option>Eximbank</option></select></div>
+      </div>
+      <div class="form-field" style="margin-top:10px"><label>Số GD bank</label><input type="text" placeholder="VCB-..."></div>
+      <div class="form-field" style="margin-top:10px"><label>Screenshot bank confirmation</label><input type="file" accept="image/*,.pdf"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn ghost" onclick="closeModal('m-cash-topup')">Huỷ</button>
+      <button class="btn primary" onclick="closeModal('m-cash-topup')">✓ Xác nhận top-up</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cash daily count -->
+<div class="modal-backdrop" id="m-cash-count">
+  <div class="modal">
+    <div class="modal-header"><h3>Kiểm quỹ cuối ngày</h3><button class="x" onclick="closeModal('m-cash-count')">×</button></div>
+    <div class="modal-body">
+      <p style="margin-bottom:14px">Số dư hệ thống: <b>4,200,000đ</b></p>
+      <div class="form-field"><label>Số dư thực tế kiểm</label><input type="number" value="4200000" style="text-align:right"></div>
+      <div class="form-field" style="margin-top:10px"><label>Bóc tách mệnh giá (option)</label>
+        <textarea rows="3" placeholder="500k×8, 200k×1, 100k×0..."></textarea>
+      </div>
+      <div class="form-field" style="margin-top:10px"><label>Người kiểm cùng (BB cần 2 chữ ký)</label><input type="text" placeholder="Vd: CV Linh (KT thanh toán)"></div>
+      <div class="form-field" style="margin-top:10px"><label>Biên bản kiểm quỹ (ảnh có 2 chữ ký)</label><input type="file" accept="image/*"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn ghost" onclick="closeModal('m-cash-count')">Huỷ</button>
+      <button class="btn primary" onclick="closeModal('m-cash-count')">✓ Xác nhận khớp</button>
+      <button class="btn danger" onclick="closeModal('m-cash-count')">⚠ Báo lệch (cần CFO)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Audit log detail -->
+<div class="modal-backdrop" id="m-audit-detail">
+  <div class="modal lg">
+    <div class="modal-header"><h3>Audit Log Entry — STK change</h3><button class="x" onclick="closeModal('m-audit-detail')">×</button></div>
+    <div class="modal-body">
+      <table class="data">
+        <tr><th>Field</th><th>Value</th></tr>
+        <tr><td>Entry ID</td><td><code>aud_2026_abc123def456</code></td></tr>
+        <tr><td>Timestamp</td><td>2026-05-24 09:14:22.483 UTC+7</td></tr>
+        <tr><td>User</td><td>kt-thuy@bvyduocsg.vn (CV Thuý — KTT)</td></tr>
+        <tr><td>IP</td><td>192.168.1.45 (intranet LAN)</td></tr>
+        <tr><td>User Agent</td><td>Chrome 132 / Windows 11</td></tr>
+        <tr><td>Action</td><td>VENDOR_STK_CHANGE</td></tr>
+        <tr><td>Entity</td><td>Vendor NCC-0042 (Cty TNHH VTYT Tân Phú)</td></tr>
+        <tr><td>Before</td><td><code>{"stk":"0987654321","bank":"VCB"}</code></td></tr>
+        <tr><td>After</td><td><code>{"stk":"0123456789","bank":"VCB"}</code></td></tr>
+        <tr><td>Maker note</td><td>NCC gửi CV xác nhận đổi STK ngày 22/05, đính kèm CV có dấu mộc</td></tr>
+        <tr><td>Checker</td><td>⏳ Chờ GĐ duyệt (đã notify lúc 09:14:23)</td></tr>
+        <tr><td>Side effect</td><td>Tất cả payment cho NCC này bị HOLD 30 ngày (đến 23/06/2026), cần 2-eyes co-sign release</td></tr>
+      </table>
+    </div>
+    <div class="modal-footer">
+      <button class="btn ghost" onclick="closeModal('m-audit-detail')">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<!-- 2FA reset -->
+<div class="modal-backdrop" id="m-2fa-reset">
+  <div class="modal">
+    <div class="modal-header"><h3>Reset 2FA — Yêu cầu GĐ approve</h3><button class="x" onclick="closeModal('m-2fa-reset')">×</button></div>
+    <div class="modal-body">
+      <div class="alert alert-danger"><div class="icon">🚨</div><div>
+        Reset 2FA = mở cửa cho ai có password đăng nhập.
+        Chỉ dùng khi mất phone &amp; hết mã backup.
+        Yêu cầu sẽ gửi tới GĐ; sau khi approve, bạn nhận email với link setup 2FA mới (link hiệu lực 1h).
+      </div></div>
+      <div class="form-field" style="margin-top:14px"><label>Lý do <span class="required">*</span></label>
+        <textarea rows="3" placeholder="Vd: Mất phone hôm 23/05, đã hết 10 mã backup..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn ghost" onclick="closeModal('m-2fa-reset')">Huỷ</button>
+      <button class="btn danger" onclick="closeModal('m-2fa-reset')">⚠ Gửi yêu cầu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function go(pageId){
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    var target = document.getElementById('page-' + pageId);
+    if(target){target.classList.add('active');}
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => {
+      if(n.getAttribute('onclick') && n.getAttribute('onclick').includes("'" + pageId + "'")){
+        n.classList.add('active');
+      }
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function openModal(id){
+    var m = document.getElementById(id);
+    if(m){m.classList.add('open');document.body.style.overflow='hidden';}
+  }
+  function closeModal(id){
+    var m = document.getElementById(id);
+    if(m){m.classList.remove('open');document.body.style.overflow='';}
+  }
+  // close modal khi click backdrop
+  document.addEventListener('click', function(e){
+    if(e.target.classList && e.target.classList.contains('modal-backdrop')){
+      e.target.classList.remove('open');document.body.style.overflow='';
+    }
+  });
+  // ESC để đóng modal
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape'){
+      document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+      document.body.style.overflow='';
+    }
+  });
+
+  function switchRole(role){
+    // Routing landing page theo role
+    var map = {
+      ktt: 'dashboard',
+      gd: 'dashboard-gd',
+      ktp: 'payment-list',
+      tk: 'dashboard-initiator',
+      cfo: 'dashboard-cfo'
+    };
+    if(map[role]){go(map[role]);}
+  }
+</script>
+
+</body>
+</html>

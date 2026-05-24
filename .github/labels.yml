@@ -1,0 +1,73 @@
+# Source-of-truth for GitHub labels.
+# Sync via:  pwsh ./scripts/setup-github-labels.ps1   (or .sh)
+#
+# Format is intentionally minimal so the setup script can parse it without a YAML library.
+# One entry per label. Order does not matter.
+
+# --- Triage vocabulary (Matt Pocock canonical 5) ---
+- name: "needs-triage"
+  color: "fbca04"
+  description: "Maintainer needs to evaluate"
+
+- name: "needs-info"
+  color: "d4c5f9"
+  description: "Waiting on reporter for more information"
+
+- name: "ready-for-agent"
+  color: "0e8a16"
+  description: "Fully specified, AFK-ready — an agent can pick it up with no human context"
+
+- name: "ready-for-human"
+  color: "1d76db"
+  description: "Needs human implementation (judgment, design, or domain knowledge required)"
+
+- name: "wontfix"
+  color: "ffffff"
+  description: "Will not be actioned (out of scope, by design, or rejected)"
+
+# --- Issue type ---
+- name: "type: bug"
+  color: "d73a4a"
+  description: "Something isn't working"
+
+- name: "type: feature"
+  color: "a2eeef"
+  description: "New capability"
+
+- name: "type: docs"
+  color: "0075ca"
+  description: "Documentation only"
+
+- name: "type: refactor"
+  color: "cccccc"
+  description: "Restructure without behavior change"
+
+- name: "type: chore"
+  color: "fef2c0"
+  description: "Tooling, deps, build"
+
+# --- Priority ---
+- name: "priority: critical"
+  color: "b60205"
+  description: "Outage, data loss, or hard blocker"
+
+- name: "priority: high"
+  color: "ee0701"
+  description: "Should ship this iteration"
+
+- name: "priority: low"
+  color: "c5def5"
+  description: "Nice to have"
+
+# --- Meta ---
+- name: "good-first-issue"
+  color: "7057ff"
+  description: "Suitable for new contributors"
+
+- name: "blocked"
+  color: "000000"
+  description: "Cannot proceed until dependency resolved"
+
+- name: "adr-required"
+  color: "5319e7"
+  description: "Implementation needs an ADR before code"

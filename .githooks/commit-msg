@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Conventional Commits validator.
+# Format:  <type>(<scope>)?: <subject>
+# Types:   feat | fix | docs | style | refactor | perf | test | chore | ci | build
+# Bypass:  git commit --no-verify
+
+set -euo pipefail
+
+msg_file="$1"
+first_line=$(head -n1 "$msg_file" | sed -e 's/[[:space:]]*$//')
+
+# Allow merge commits and reverts unconditionally
+case "$first_line" in
+  Merge*|Revert*) exit 0 ;;
+esac
+
+pattern='^(feat|fix|docs|style|refactor|perf|test|chore|ci|build)(\([a-z0-9-]+\))?!?:[[:space:]].+'
+
+if ! [[ "$first_line" =~ $pattern ]]; then
+  cat >&2 <<EOF
+[blocked] Commit message must follow Conventional Commits.
+
+Got:     "$first_line"
+Expect:  <type>(scope)?: <subject>
+Types:   feat | fix | docs | style | refactor | perf | test | chore | ci | build
+
+Examples:
+  feat: add user onboarding flow
+  fix(auth): rotate session on password change
+  docs(adr): record decision to use Postgres
+
+Append "!" for breaking changes:  feat!: drop Node 18 support
+
+Bypass (document why):  git commit --no-verify
+EOF
+  exit 1
+fi
+
+# Subject length
+if (( ${#first_line} > 72 )); then
+  echo "[blocked] Commit subject >72 chars ($(echo -n "$first_line" | wc -c)). Move details to the body." >&2
+  exit 1
+fi
+
+exit 0
