@@ -17,7 +17,7 @@ jobs:
     name: Framework integrity
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Detect project state
         id: state
@@ -104,7 +104,7 @@ jobs:
     name: Secret scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Content-level secret scan (zero-dependency gate)
         shell: bash
@@ -123,7 +123,7 @@ jobs:
     name: Project verify (real gate)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # v1 shipped a placeholder here that always passed. v2 runs the commands
       # declared in verify.config. If verify.config is unconfigured, run-verify
@@ -140,7 +140,7 @@ jobs:
     name: Dependency scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # scan-deps detects the package manager and runs the matching audit.
       # For an npm project this works with zero setup (npm is on the runner).
